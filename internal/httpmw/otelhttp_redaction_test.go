@@ -11,8 +11,9 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-// signedURL mirrors the shape go-binance produces for a signed order: all
-// parameters plus the HMAC signature live in the query string.
+// signedURL mirrors a go-binance signed request URL: the HMAC signature is
+// appended to the query string (order parameters may sit in the query or in
+// the form body depending on the endpoint).
 const signedURL = "https://api.binance.com/api/v3/order?symbol=BTCUSDT&side=BUY&timestamp=1700000000000&signature=8fa1c0deadbeef99"
 
 const signatureValue = "8fa1c0deadbeef99"

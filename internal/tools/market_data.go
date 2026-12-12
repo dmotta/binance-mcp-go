@@ -14,7 +14,7 @@ func registerGetTicker(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -31,8 +31,8 @@ func registerGetOrderBook(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"},
-			"limit":  {"type":"integer","default":100}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
+			"limit":  {"type":"integer","default":100,"minimum":1,"maximum":1000}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -49,9 +49,9 @@ func registerGetKlines(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","interval"],
 		"properties":{
-			"symbol":   {"type":"string"},
+			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"interval": {"type":"string","enum":["1m","3m","5m","15m","30m","1h","4h","1d","1w","1M"]},
-			"limit":    {"type":"integer","default":500}
+			"limit":    {"type":"integer","default":500,"minimum":1,"maximum":1500}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -71,7 +71,7 @@ func registerGetFundingRate(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_funding_rate", "Get perpetual funding rate", `{
 		"type":"object",
 		"properties":{
-			"symbol": {"type":"string"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

@@ -1,6 +1,6 @@
 # Constitution
 
-Language: Go 1.25+
+Language: Go 1.26+
 
 Framework:
 - modelcontextprotocol/go-sdk

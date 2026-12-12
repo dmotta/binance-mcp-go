@@ -14,7 +14,7 @@ func registerGetBalance(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_balance", "Get spot account balances", `{
 		"type":"object",
 		"properties":{
-			"asset": {"type":"string"}
+			"asset": {"type":"string","pattern":"^[A-Za-z0-9]{1,20}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -30,7 +30,7 @@ func registerGetFuturesBalance(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_futures_balance", "Get USDⓈ-M futures wallet balances", `{
 		"type":"object",
 		"properties":{
-			"asset": {"type":"string","description":"Optional; restrict the result to one asset, e.g. USDT"}
+			"asset": {"type":"string","pattern":"^[A-Za-z0-9]{1,20}$","description":"Optional; restrict the result to one asset, e.g. USDT"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -58,7 +58,7 @@ func registerSetLeverage(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","leverage"],
 		"properties":{
-			"symbol":   {"type":"string"},
+			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"leverage": {"type":"integer","minimum":1,"maximum":125}
 		}
 	}`)
@@ -79,7 +79,7 @@ func registerSetMarginMode(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","marginMode"],
 		"properties":{
-			"symbol":     {"type":"string"},
+			"symbol":     {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"marginMode": {"type":"string","enum":["ISOLATED","CROSSED"]}
 		}
 	}`)
@@ -100,8 +100,8 @@ func registerTransferFunds(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["asset","amount","fromAccount","toAccount"],
 		"properties":{
-			"asset":       {"type":"string"},
-			"amount":      {"type":"number"},
+			"asset":       {"type":"string","pattern":"^[A-Za-z0-9]{1,20}$"},
+			"amount":      {"type":"number","exclusiveMinimum":0},
 			"fromAccount": {"type":"string","enum":["SPOT","FUNDING","MARGIN","FUTURES"]},
 			"toAccount":   {"type":"string","enum":["SPOT","FUNDING","MARGIN","FUTURES"]}
 		}

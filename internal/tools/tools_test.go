@@ -9,14 +9,14 @@ import (
 	"binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/server"
 )
 
 // callTool is a test helper: registers tools then invokes the named one with args.
 func callTool(t *testing.T, b port.BinancePort, toolName string, args map[string]any) *mcp.CallToolResult {
 	t.Helper()
-	s := server.NewMCPServer("test", "0.0.1")
-	RegisterAll(s, b)
+	// Use the production constructor so every existing test also runs with
+	// input-schema validation, recovery and auditing enabled.
+	s := NewServer(b, Options{})
 
 	payload := map[string]any{
 		"jsonrpc": "2.0",

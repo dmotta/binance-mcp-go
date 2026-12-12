@@ -15,12 +15,12 @@ func registerCreateContractOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","type"],
 		"properties":{
-			"symbol":        {"type":"string"},
+			"symbol":        {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":          {"type":"string","enum":["BUY","SELL"]},
 			"type":          {"type":"string","enum":["MARKET","LIMIT","STOP_MARKET","TAKE_PROFIT_MARKET"]},
-			"quantity":      {"type":"number","description":"Required unless closePosition is true"},
-			"price":         {"type":"number","description":"Required for LIMIT orders"},
-			"stopPrice":     {"type":"number","description":"Trigger price; required for STOP_MARKET and TAKE_PROFIT_MARKET"},
+			"quantity":      {"type":"number","minimum":0,"description":"Required unless closePosition is true"},
+			"price":         {"type":"number","minimum":0,"description":"Required for LIMIT orders"},
+			"stopPrice":     {"type":"number","minimum":0,"description":"Trigger price; required for STOP_MARKET and TAKE_PROFIT_MARKET"},
 			"reduceOnly":    {"type":"boolean","description":"Only reduce an existing position, never open or flip one"},
 			"closePosition": {"type":"boolean","description":"Close the entire position when triggered (STOP_MARKET/TAKE_PROFIT_MARKET only); omit quantity and reduceOnly"}
 		}
@@ -55,7 +55,7 @@ func registerClosePosition(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -71,7 +71,7 @@ func registerGetOpenAlgoOrders(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_open_algo_orders", "List open futures conditional (algo) orders — the STOP_MARKET/TAKE_PROFIT_MARKET orders placed by create_contract_order. These do NOT appear in get_open_orders.", `{
 		"type":"object",
 		"properties":{
-			"symbol": {"type":"string","description":"Optional; restrict the result to one symbol"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$","description":"Optional; restrict the result to one symbol"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -88,7 +88,7 @@ func registerCancelAlgoOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["algoId"],
 		"properties":{
-			"algoId": {"type":"integer","description":"The algoId returned by create_contract_order or get_open_algo_orders"}
+			"algoId": {"type":"integer","minimum":1,"description":"The algoId returned by create_contract_order or get_open_algo_orders"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -104,7 +104,7 @@ func registerGetFuturesPositions(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_futures_positions", "Get open futures positions, optionally filtered by symbol", `{
 		"type":"object",
 		"properties":{
-			"symbol": {"type":"string","description":"Optional; restrict the result to one symbol"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$","description":"Optional; restrict the result to one symbol"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

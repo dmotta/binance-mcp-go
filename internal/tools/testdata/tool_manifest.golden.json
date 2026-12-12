@@ -1,0 +1,960 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancel a futures conditional (algo) order by its algoId — for the STOP_MARKET/TAKE_PROFIT_MARKET orders placed by create_contract_order. Regular orders are canceled with cancel_order instead.",
+    "inputSchema": {
+      "properties": {
+        "algoId": {
+          "description": "The algoId returned by create_contract_order or get_open_algo_orders",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "algoId"
+      ],
+      "type": "object"
+    },
+    "name": "cancel_algo_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancel all open orders for a symbol (spot or futures)",
+    "inputSchema": {
+      "properties": {
+        "market": {
+          "default": "spot",
+          "enum": [
+            "spot",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "cancel_all_orders"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancel a single order (spot or futures)",
+    "inputSchema": {
+      "properties": {
+        "market": {
+          "default": "spot",
+          "enum": [
+            "spot",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "orderId": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "orderId"
+      ],
+      "type": "object"
+    },
+    "name": "cancel_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Close entire futures position for a symbol",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "close_position"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a futures/contract order. STOP_MARKET and TAKE_PROFIT_MARKET are placed via the Algo Order API and return an algoId (NOT an orderId): list them with get_open_algo_orders and cancel them with cancel_algo_order, never with cancel_order.",
+    "inputSchema": {
+      "properties": {
+        "closePosition": {
+          "description": "Close the entire position when triggered (STOP_MARKET/TAKE_PROFIT_MARKET only); omit quantity and reduceOnly",
+          "type": "boolean"
+        },
+        "price": {
+          "description": "Required for LIMIT orders",
+          "minimum": 0,
+          "type": "number"
+        },
+        "quantity": {
+          "description": "Required unless closePosition is true",
+          "minimum": 0,
+          "type": "number"
+        },
+        "reduceOnly": {
+          "description": "Only reduce an existing position, never open or flip one",
+          "type": "boolean"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "stopPrice": {
+          "description": "Trigger price; required for STOP_MARKET and TAKE_PROFIT_MARKET",
+          "minimum": 0,
+          "type": "number"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "MARKET",
+            "LIMIT",
+            "STOP_MARKET",
+            "TAKE_PROFIT_MARKET"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "type"
+      ],
+      "type": "object"
+    },
+    "name": "create_contract_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create OCO order (SPOT market only)",
+    "inputSchema": {
+      "properties": {
+        "price": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "stopLimitPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "stopPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "price",
+        "stopPrice"
+      ],
+      "type": "object"
+    },
+    "name": "create_oco_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create an options order",
+    "inputSchema": {
+      "properties": {
+        "price": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "price"
+      ],
+      "type": "object"
+    },
+    "name": "create_option_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create spot market or limit orders",
+    "inputSchema": {
+      "properties": {
+        "price": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "MARKET",
+            "LIMIT",
+            "LIMIT_MAKER"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "type",
+        "quantity"
+      ],
+      "type": "object"
+    },
+    "name": "create_spot_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a stop limit order (SPOT market only)",
+    "inputSchema": {
+      "properties": {
+        "limitPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "stopPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "stopPrice",
+        "limitPrice"
+      ],
+      "type": "object"
+    },
+    "name": "create_stop_limit_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a stop loss order on the SPOT market only — it does NOT protect futures positions. For a futures stop-loss use create_contract_order with type=STOP_MARKET and reduceOnly or closePosition.",
+    "inputSchema": {
+      "properties": {
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "stopPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "stopPrice"
+      ],
+      "type": "object"
+    },
+    "name": "create_stop_loss_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a take profit order on the SPOT market only — it does NOT apply to futures positions. For a futures take-profit use create_contract_order with type=TAKE_PROFIT_MARKET and reduceOnly or closePosition.",
+    "inputSchema": {
+      "properties": {
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "stopPrice": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "stopPrice"
+      ],
+      "type": "object"
+    },
+    "name": "create_take_profit_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a trailing stop order (SPOT market only). callbackRate is a PERCENTAGE (1.5 = 1.5%), valid range 0.1-20; the server converts it to BIPS (trailingDelta) internally — do NOT pre-convert.",
+    "inputSchema": {
+      "properties": {
+        "callbackRate": {
+          "description": "Trailing distance as a percent of price (unit: percent, NOT BIPS). Example: 1.5 means 1.5% (sent to Binance as trailingDelta=150 BIPS). Valid range: 0.1 to 20.",
+          "maximum": 20,
+          "minimum": 0.1,
+          "type": "number"
+        },
+        "quantity": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "BUY",
+            "SELL"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "side",
+        "quantity",
+        "callbackRate"
+      ],
+      "type": "object"
+    },
+    "name": "create_trailing_stop_order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get spot account balances",
+    "inputSchema": {
+      "properties": {
+        "asset": {
+          "pattern": "^[A-Za-z0-9]{1,20}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_balance"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get perpetual funding rate",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_funding_rate"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get USDⓈ-M futures wallet balances",
+    "inputSchema": {
+      "properties": {
+        "asset": {
+          "description": "Optional; restrict the result to one asset, e.g. USDT",
+          "pattern": "^[A-Za-z0-9]{1,20}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_futures_balance"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get open futures positions, optionally filtered by symbol",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "description": "Optional; restrict the result to one symbol",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_futures_positions"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get candlestick data",
+    "inputSchema": {
+      "properties": {
+        "interval": {
+          "enum": [
+            "1m",
+            "3m",
+            "5m",
+            "15m",
+            "30m",
+            "1h",
+            "4h",
+            "1d",
+            "1w",
+            "1M"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": 500,
+          "maximum": 1500,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "interval"
+      ],
+      "type": "object"
+    },
+    "name": "get_klines"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get account trade history (spot or futures)",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "market": {
+          "default": "spot",
+          "enum": [
+            "spot",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "get_my_trades"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List open futures conditional (algo) orders — the STOP_MARKET/TAKE_PROFIT_MARKET orders placed by create_contract_order. These do NOT appear in get_open_orders.",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "description": "Optional; restrict the result to one symbol",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_open_algo_orders"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get all open orders (spot or futures)",
+    "inputSchema": {
+      "properties": {
+        "market": {
+          "default": "spot",
+          "enum": [
+            "spot",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "get_open_orders"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get option chain for an underlying asset",
+    "inputSchema": {
+      "properties": {
+        "underlying": {
+          "pattern": "^[A-Za-z0-9]{1,20}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "underlying"
+      ],
+      "type": "object"
+    },
+    "name": "get_option_chain"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get details for a specific option symbol",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "get_option_info"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get all open option positions",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_option_positions"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get market depth",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "default": 100,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "get_order_book"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get order status (spot or futures)",
+    "inputSchema": {
+      "properties": {
+        "market": {
+          "default": "spot",
+          "enum": [
+            "spot",
+            "futures"
+          ],
+          "type": "string"
+        },
+        "orderId": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "orderId"
+      ],
+      "type": "object"
+    },
+    "name": "get_order_status"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get open futures positions for the account",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_positions"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get Binance server time, version and environment",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_server_info"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Get latest ticker",
+    "inputSchema": {
+      "properties": {
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol"
+      ],
+      "type": "object"
+    },
+    "name": "get_ticker"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Set leverage for a futures symbol",
+    "inputSchema": {
+      "properties": {
+        "leverage": {
+          "maximum": 125,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "leverage"
+      ],
+      "type": "object"
+    },
+    "name": "set_leverage"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Set margin mode (ISOLATED or CROSSED) for a futures symbol",
+    "inputSchema": {
+      "properties": {
+        "marginMode": {
+          "enum": [
+            "ISOLATED",
+            "CROSSED"
+          ],
+          "type": "string"
+        },
+        "symbol": {
+          "pattern": "^[A-Za-z0-9_-]{1,32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "marginMode"
+      ],
+      "type": "object"
+    },
+    "name": "set_margin_mode"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Transfer funds between account types",
+    "inputSchema": {
+      "properties": {
+        "amount": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "asset": {
+          "pattern": "^[A-Za-z0-9]{1,20}$",
+          "type": "string"
+        },
+        "fromAccount": {
+          "enum": [
+            "SPOT",
+            "FUNDING",
+            "MARGIN",
+            "FUTURES"
+          ],
+          "type": "string"
+        },
+        "toAccount": {
+          "enum": [
+            "SPOT",
+            "FUNDING",
+            "MARGIN",
+            "FUTURES"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset",
+        "amount",
+        "fromAccount",
+        "toAccount"
+      ],
+      "type": "object"
+    },
+    "name": "transfer_funds"
+  }
+]

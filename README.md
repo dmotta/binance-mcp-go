@@ -98,13 +98,16 @@ The server is configured through the following environment variables:
 | `BINANCE_FUTURES_SECRET_KEY`| String | No | *(copies `BINANCE_SECRET_KEY`)* | Futures-specific API secret (required on Testnet). |
 | `LOG_FILE` | String | No | *(path in cache/temp dir)*| Physical location of the log and telemetry file (.log). |
 | `TIMEOUT_SECONDS` | Integer | No | `30` | Maximum wait time, in seconds, for HTTP requests. |
+| `BINANCE_READ_ONLY` | Boolean | No | `false` | Exposes only read tools (market data, balances, positions); every trading, account-change and transfer tool is removed. An invalid value stops the server. |
+
+> 🔒 **Security:** use a Binance API key **without withdrawal permission** and with an **IP allowlist**. The server is tested against the [OWASP MCP Top 10](docs/security/owasp-mcp-top10.md).
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-*   **Go** (version 1.25+ recommended)
+*   **Go** (version 1.26+ required)
 *   A Binance account with API keys enabled (Spot and/or Futures).
 
 ### 1. Clone and Build

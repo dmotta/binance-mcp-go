@@ -21,8 +21,24 @@ jobs:
       with:
         go-version-file: 'go.mod'
 
+    # OWASP MCP04: verify every downloaded module matches go.sum.
+    - name: Verify dependencies
+      run: go mod verify
+
     - name: Build
       run: go build -v ./...
 
+    - name: Vet
+      run: go vet ./...
+
     - name: Test
       run: go test -v ./...
+
+    # OWASP MCP Top 10 (2025) security suite, reported on its own so a
+    # regression is visible at a glance. See docs/security/owasp-mcp-top10.md.
+    - name: OWASP MCP Top 10 security tests
+      run: go test -count=1 -run 'TestMCP' -v ./...
+
+    # OWASP MCP04: known-vulnerability scan. Pinned, never @latest.
+    - name: govulncheck
+      run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
