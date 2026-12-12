@@ -15,11 +15,11 @@ func registerCreateSpotOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","type","quantity"],
 		"properties":{
-			"symbol":   {"type":"string"},
+			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":     {"type":"string","enum":["BUY","SELL"]},
 			"type":     {"type":"string","enum":["MARKET","LIMIT","LIMIT_MAKER"]},
-			"quantity": {"type":"number"},
-			"price":    {"type":"number"}
+			"quantity": {"type":"number","minimum":0},
+			"price":    {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

@@ -32,9 +32,10 @@ func newBackoff() *backoff.Backoff {
 // Only GET and HEAD qualify: they have no side effects, so a retry after a 5xx
 // or transport error cannot change account state.
 //
-// POST/DELETE/PUT/PATCH are NOT retried. Binance places order parameters and the
-// request signature in the query string with an empty body, so a body-rewind
-// heuristic cannot distinguish a trade from a read. More importantly, a 5xx or a
+// POST/DELETE/PUT/PATCH are NOT retried. go-binance always passes the body as a
+// *bytes.Buffer (form-encoded order parameters, or empty), so net/http always
+// sets GetBody and a body-rewind heuristic can never tell a trade from a read;
+// the HMAC signature itself rides in the query string. More importantly, a 5xx or a
 // dropped connection may arrive AFTER Binance has already executed the request;
 // replaying it would duplicate an order, cancellation, or fund transfer. This is
 // a fail-safe default (NIST SP 800-160 secure-design): when the outcome of a

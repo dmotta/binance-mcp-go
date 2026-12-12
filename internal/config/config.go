@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,6 +19,36 @@ type Config struct {
 	LogFile          string
 	Timeout          time.Duration
 	Testnet          bool
+	// ReadOnly exposes only read tools; every state-changing tool (orders,
+	// leverage, transfers) is removed. Set with BINANCE_READ_ONLY=true.
+	ReadOnly bool
+}
+
+// redacted is printed in place of any credential.
+const redacted = "[REDACTED]"
+
+// String implements fmt.Stringer so that %v, %+v and %s never print
+// credentials. A Config accidentally passed to a logger or error message must
+// not leak the API secret. OWASP MCP01:2025 (Token Mismanagement & Secret
+// Exposure).
+func (c Config) String() string {
+	return fmt.Sprintf("Config{APIKey:%s SecretKey:%s FuturesAPIKey:%s FuturesSecretKey:%s LogFile:%s Timeout:%s Testnet:%t ReadOnly:%t}",
+		redacted, redacted, redacted, redacted, c.LogFile, c.Timeout, c.Testnet, c.ReadOnly)
+}
+
+// GoString covers %#v, which bypasses String.
+func (c Config) GoString() string { return c.String() }
+
+// LogValue implements slog.LogValuer so structured logging is redacted too.
+func (c Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("api_key", redacted),
+		slog.String("secret_key", redacted),
+		slog.String("log_file", c.LogFile),
+		slog.Duration("timeout", c.Timeout),
+		slog.Bool("testnet", c.Testnet),
+		slog.Bool("read_only", c.ReadOnly),
+	)
 }
 
 // Environment returns the human-readable environment name reported by the
@@ -59,6 +90,17 @@ func Load() (*Config, error) {
 		}
 	}
 
+	// Security-relevant flag: an unparseable value must fail closed (refuse to
+	// start) rather than silently fall back to full trading access.
+	readOnly := false
+	if v := os.Getenv("BINANCE_READ_ONLY"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return nil, fmt.Errorf("BINANCE_READ_ONLY must be a boolean (true/false), got %q", v)
+		}
+		readOnly = b
+	}
+
 	futAPIKey := os.Getenv("BINANCE_FUTURES_API_KEY")
 	if futAPIKey == "" {
 		futAPIKey = apiKey
@@ -76,6 +118,7 @@ func Load() (*Config, error) {
 		LogFile:          logFile,
 		Timeout:          time.Duration(timeoutSecs) * time.Second,
 		Testnet:          testnet,
+		ReadOnly:         readOnly,
 	}, nil
 }
 

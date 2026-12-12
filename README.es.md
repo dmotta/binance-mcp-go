@@ -99,13 +99,16 @@ El servidor se configura a través de las siguientes variables de entorno:
 | `BINANCE_FUTURES_SECRET_KEY`| String | No | *(Copia `BINANCE_SECRET_KEY`)* | Secreto de API específico para Futuros (requerido en Testnet). |
 | `LOG_FILE` | String | No | *(Path en Cache Dir / Temp)*| Ubicación física del archivo de logs y telemetría (.log). |
 | `TIMEOUT_SECONDS` | Integer | No | `30` | Límite máximo de espera en segundos para solicitudes HTTP. |
+| `BINANCE_READ_ONLY` | Boolean | No | `false` | Expone solo herramientas de lectura (mercado, balances, posiciones); se eliminan todas las de trading, cambios de cuenta y transferencias. Un valor inválido detiene el servidor. |
+
+> 🔒 **Seguridad:** usa una API key de Binance **sin permiso de retiro** y con **lista blanca de IPs**. El servidor está probado contra el [OWASP MCP Top 10](docs/security/owasp-mcp-top10.md).
 
 ---
 
 ## 🚀 Cómo Empezar
 
 ### Requisitos Previos
-*   **Go** (versión 1.25+ recomendada)
+*   **Go** (versión 1.26+ requerida)
 *   Una cuenta de Binance con claves API habilitadas (Spot y/o Futuros).
 
 ### 1. Clonar y Compilar

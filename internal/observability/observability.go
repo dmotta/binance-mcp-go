@@ -31,6 +31,14 @@ func Init(ctx context.Context, logFilePath string) (*Providers, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The 0o600 mode above only applies when the file is created. A
+	// pre-existing log (e.g. LOG_FILE pointing at a world-readable file) keeps
+	// its old mode, and this log holds the trade audit trail. Tighten it.
+	// OWASP MCP01:2025 / MCP08:2025.
+	if err := logFile.Chmod(0o600); err != nil {
+		logFile.Close()
+		return nil, err
+	}
 	logger := slog.New(slog.NewJSONHandler(logFile, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 	res, err := resource.New(ctx,

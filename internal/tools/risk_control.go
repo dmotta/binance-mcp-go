@@ -15,10 +15,10 @@ func registerCreateStopLossOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","stopPrice"],
 		"properties":{
-			"symbol":    {"type":"string"},
+			"symbol":    {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":      {"type":"string","enum":["BUY","SELL"]},
-			"quantity":  {"type":"number"},
-			"stopPrice": {"type":"number"}
+			"quantity":  {"type":"number","minimum":0},
+			"stopPrice": {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -40,10 +40,10 @@ func registerCreateTakeProfitOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","stopPrice"],
 		"properties":{
-			"symbol":    {"type":"string"},
+			"symbol":    {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":      {"type":"string","enum":["BUY","SELL"]},
-			"quantity":  {"type":"number"},
-			"stopPrice": {"type":"number"}
+			"quantity":  {"type":"number","minimum":0},
+			"stopPrice": {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -65,11 +65,11 @@ func registerCreateStopLimitOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","stopPrice","limitPrice"],
 		"properties":{
-			"symbol":     {"type":"string"},
+			"symbol":     {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":       {"type":"string","enum":["BUY","SELL"]},
-			"quantity":   {"type":"number"},
-			"stopPrice":  {"type":"number"},
-			"limitPrice": {"type":"number"}
+			"quantity":   {"type":"number","minimum":0},
+			"stopPrice":  {"type":"number","minimum":0},
+			"limitPrice": {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -92,9 +92,9 @@ func registerCreateTrailingStopOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","callbackRate"],
 		"properties":{
-			"symbol":       {"type":"string"},
+			"symbol":       {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":         {"type":"string","enum":["BUY","SELL"]},
-			"quantity":     {"type":"number"},
+			"quantity":     {"type":"number","minimum":0},
 			"callbackRate": {"type":"number","minimum":0.1,"maximum":20,"description":"Trailing distance as a percent of price (unit: percent, NOT BIPS). Example: 1.5 means 1.5% (sent to Binance as trailingDelta=150 BIPS). Valid range: 0.1 to 20."}
 		}
 	}`)
@@ -117,12 +117,12 @@ func registerCreateOCOOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","price","stopPrice"],
 		"properties":{
-			"symbol":         {"type":"string"},
+			"symbol":         {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":           {"type":"string","enum":["BUY","SELL"]},
-			"quantity":       {"type":"number"},
-			"price":          {"type":"number"},
-			"stopPrice":      {"type":"number"},
-			"stopLimitPrice": {"type":"number"}
+			"quantity":       {"type":"number","minimum":0},
+			"price":          {"type":"number","minimum":0},
+			"stopPrice":      {"type":"number","minimum":0},
+			"stopLimitPrice": {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

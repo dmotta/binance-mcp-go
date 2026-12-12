@@ -74,10 +74,13 @@ func main() {
 	log.Info("binance endpoints selected", "environment", cfg.Environment(),
 		"spot", spotClient.BaseURL, "futures", futuresClient.BaseURL, "options", optsClient.BaseURL)
 
-	s := server.NewMCPServer("binance-mcp", "1.0.0")
-	tools.RegisterAll(s, b)
+	s := tools.NewServer(b, tools.Options{
+		AuditLogger: log,
+		ReadOnly:    cfg.ReadOnly,
+	})
 
-	log.Info("binance-mcp server starting", "transport", "stdio")
+	log.Info("binance-mcp server starting", "transport", "stdio",
+		"version", tools.ServerVersion, "read_only", cfg.ReadOnly)
 
 	if err := server.ServeStdio(s); err != nil {
 		log.Error("server error", "err", err)

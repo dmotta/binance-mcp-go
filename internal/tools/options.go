@@ -15,10 +15,10 @@ func registerCreateOptionOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","side","quantity","price"],
 		"properties":{
-			"symbol":   {"type":"string"},
+			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":     {"type":"string","enum":["BUY","SELL"]},
-			"quantity": {"type":"number"},
-			"price":    {"type":"number"}
+			"quantity": {"type":"number","minimum":0},
+			"price":    {"type":"number","minimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -40,7 +40,7 @@ func registerGetOptionChain(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["underlying"],
 		"properties":{
-			"underlying": {"type":"string"}
+			"underlying": {"type":"string","pattern":"^[A-Za-z0-9]{1,20}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -68,7 +68,7 @@ func registerGetOptionInfo(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"}
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

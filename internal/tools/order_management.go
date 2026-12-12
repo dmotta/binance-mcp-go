@@ -14,8 +14,8 @@ func registerCancelOrder(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","orderId"],
 		"properties":{
-			"symbol":  {"type":"string"},
-			"orderId": {"type":"integer"},
+			"symbol":  {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
+			"orderId": {"type":"integer","minimum":1},
 			"market":  {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -40,7 +40,7 @@ func registerGetOpenOrders(s *server.MCPServer, b port.BinancePort) {
 	t := toolWithRawSchema("get_open_orders", "Get all open orders (spot or futures)", `{
 		"type":"object",
 		"properties":{
-			"symbol": {"type":"string"},
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"market": {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -65,8 +65,8 @@ func registerGetOrderStatus(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol","orderId"],
 		"properties":{
-			"symbol":  {"type":"string"},
-			"orderId": {"type":"integer"},
+			"symbol":  {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
+			"orderId": {"type":"integer","minimum":1},
 			"market":  {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -92,8 +92,8 @@ func registerGetMyTrades(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"},
-			"limit":  {"type":"integer","default":100},
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
+			"limit":  {"type":"integer","default":100,"minimum":1,"maximum":1000},
 			"market": {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -119,7 +119,7 @@ func registerCancelAllOrders(s *server.MCPServer, b port.BinancePort) {
 		"type":"object",
 		"required":["symbol"],
 		"properties":{
-			"symbol": {"type":"string"},
+			"symbol": {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"market": {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
