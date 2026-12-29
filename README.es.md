@@ -108,7 +108,7 @@ El servidor se configura a través de las siguientes variables de entorno:
 ## 🚀 Cómo Empezar
 
 ### Requisitos Previos
-*   **Go** (versión 1.26+ requerida)
+*   **Go** (versión 1.26.12+ requerida; las 1.26 anteriores tienen vulnerabilidades conocidas en la biblioteca estándar)
 *   Una cuenta de Binance con claves API habilitadas (Spot y/o Futuros).
 
 ### 1. Clonar y Compilar

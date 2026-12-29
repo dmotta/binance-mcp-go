@@ -107,7 +107,7 @@ The server is configured through the following environment variables:
 ## 🚀 Getting Started
 
 ### Prerequisites
-*   **Go** (version 1.26+ required)
+*   **Go** (version 1.26.12+ required; older 1.26 releases have known vulnerabilities in the standard library)
 *   A Binance account with API keys enabled (Spot and/or Futures).
 
 ### 1. Clone and Build

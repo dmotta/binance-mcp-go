@@ -52,6 +52,7 @@ a local fake of the Binance API, fixed, and given a regression test that fails i
 | Redirects followed | API key, signed URL and order sent to another host | `TestMCP01_RedirectNeverForwardsCredentials` |
 | `Retry-After` obeyed without limit | Calls blocked past their timeout | `TestClient_BackoffRespectsTimeout` |
 | Unbounded results, errors and audit fields | Context and log flooding | `TestMCP10_*`, `TestMCP08_AuditRecordIsBoundedInEveryField` |
+| `go.mod` allowed Go 1.26.0 | 30 known standard-library vulnerabilities (`net/http`, `crypto/tls`, `crypto/x509`) reachable from this code | CI `govulncheck`, run with the Go version `go.mod` requires |
 | JSON, header and `;` forms not redacted | Credentials could reach logs | `TestMCP01_RedactsEveryCredentialForm` |
 
 ## Not covered here — and why
