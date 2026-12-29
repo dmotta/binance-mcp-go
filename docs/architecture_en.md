@@ -131,7 +131,7 @@ classDiagram
         +CancelOrder(ctx, p CancelOrderParams) (*Order, error)
         +GetOpenOrders(ctx, p GetOpenOrdersParams) ([]Order, error)
         +GetOrderStatus(ctx, p GetOrderStatusParams) (*Order, error)
-        +ClosePosition(ctx, symbol string) (*OrderResult, error)
+        +ClosePosition(ctx, symbol string) ([]OrderResult, error)
         +GetBalance(ctx, asset string) ([]Balance, error)
         +SetLeverage(ctx, p SetLeverageParams) error
     }
@@ -155,7 +155,7 @@ classDiagram
 
     class circuitBreakerTransport {
         -next: http.RoundTripper
-        -cb: *gobreaker.CircuitBreaker
+        -breakers: map[string]*gobreaker.CircuitBreaker
         +RoundTrip(...)
     }
 
@@ -202,7 +202,7 @@ classDiagram
 ### 2. Configuration (`internal/config`)
 Defined in [config.go](../internal/config/config.go), this package reads configuration parameters from environment variables:
 *   `BINANCE_API_KEY` and `BINANCE_SECRET_KEY`: Required credentials.
-*   `BINANCE_TESTNET`: Specifies whether the server directs requests to the Binance Testnet domains.
+*   `BINANCE_TESTNET`: Specifies whether the server directs requests to the Binance Testnet domains. A value that is not a boolean stops the server, so a typo can never select production.
 *   `TIMEOUT_SECONDS`: Maximum HTTP request wait time (defaults to 30 seconds).
 *   `BINANCE_FUTURES_API_KEY` and `BINANCE_FUTURES_SECRET_KEY`: In Testnet, Futures API keys are distinct from Spot. These fall back to the Spot keys if not provided.
 *   `defaultLogPath()`: Places the logs directory inside the operating system's local user cache (e.g. `Library/Caches/binance-mcp/` on macOS).
@@ -219,24 +219,25 @@ Defined in [observability.go](../internal/observability/observability.go), this 
 ---
 
 ### 4. HTTP Transport Middlewares (`internal/httpmw`)
-Middlewares intercept outgoing HTTP calls by wrapping `http.RoundTripper` in a decorator pattern. The chain is constructed in [chain.go](../internal/httpmw/chain.go) as follows:
+Middlewares intercept outgoing HTTP calls by wrapping `http.RoundTripper` in a decorator pattern. The chain and the client are built by `NewHTTPClient` in [client.go](../internal/httpmw/client.go), which also refuses redirects: following one would forward the API key and the signed request to another host. The order is:
 
 #### A. Telemetry (`otelhttp.go`)
 [otelhttp.go](../internal/httpmw/otelhttp.go) intercepts outgoing requests to record HTTP methods, URL paths, and status codes. It increments the `http.client.requests` counter and tags errors on failed network requests.
 
 #### B. Circuit Breaker (`circuitbreaker.go`)
-Uses `github.com/sony/gobreaker/v2` in [circuitbreaker.go](../internal/httpmw/circuitbreaker.go). If the Binance API returns 5xx status codes (or transport failures) 5 consecutive times, the breaker trips to **Open**, preventing additional network calls locally during a cool-down period.
+Uses `github.com/sony/gobreaker/v2` in [circuitbreaker.go](../internal/httpmw/circuitbreaker.go). There is one breaker per endpoint (method, host and path), so failures of one endpoint never block another. If an endpoint returns 5xx status codes (or transport failures) 5 consecutive times, the breaker trips to **Open**, preventing additional network calls locally during a cool-down period.
 
 #### C. Exponential Retries (`retry.go`)
 Defined in [retry.go](../internal/httpmw/retry.go):
 *   Attempts requests up to **3 times** with exponential backoff and randomized jitter to prevent thundering herd conditions.
-*   **Idempotency Safety**: Verifies if the request body is rewindable (`req.GetBody != nil`). If a request body cannot be rewound (e.g., streaming payloads), the retry is aborted. This prevents duplicate executions on orders, protecting the wallet against unintended duplicate trades.
+*   **Idempotency Safety**: Only `GET` and `HEAD` are retried. Orders, cancellations and transfers are sent at most once, because a 5xx or a dropped connection may arrive after Binance has already executed the request. Pauses between attempts end when the request's context does.
 
 #### D. Rate Limiting (`ratelimit.go`)
 Defined in [ratelimit.go](../internal/httpmw/ratelimit.go):
 *   Binance enforces a request weight limit of 1200 per minute. This middleware reads the `X-Mbx-Used-Weight-1M` header from responses to track used weight.
 *   If used weight crosses the warning threshold (`weightThreshold = 1100`), the middleware blocks new requests until the next minute boundary to avoid receiving IP bans (HTTP 418/429).
-*   If an HTTP 429/418 is received, it parses the `Retry-After` header and sleeps for the requested duration.
+*   If an HTTP 429/418 is received, the response is returned at once and later requests to that host are held back for the duration in `Retry-After`.
+*   State is kept per host, so a spot limit does not delay futures. A request that would have to wait past its deadline (or more than a minute) fails immediately with `RateLimitError` and is not sent.
 
 ---
 
@@ -253,6 +254,7 @@ Written in [adapter.go](../internal/adapter/adapter.go), `BinanceAdapter` implem
     2.  Resolves the direction from the signed position size (`PositionAmt`). A positive number represents a Long, while a negative number indicates a Short.
     3.  Determines the closing order side (e.g., if Long, the closing order is a `SELL` market order).
     4.  Inspects if the account is in **Hedge Mode** (requiring explicit LONG/SHORT position side flags) or **One-Way Mode** (requiring the `ReduceOnly` flag to ensure the position is reduced without flipping into a counter-position).
+    5.  In Hedge Mode, closes every open leg (LONG and SHORT). If one fails, the other is still closed and the error reports both outcomes.
 
 ---
 
@@ -260,5 +262,5 @@ Written in [adapter.go](../internal/adapter/adapter.go), `BinanceAdapter` implem
 The `internal/tools` package registers JSON-RPC tool endpoints with the MCP server (e.g., [spot_trading.go](../internal/tools/spot_trading.go), [risk_control.go](../internal/tools/risk_control.go), [account.go](../internal/tools/account.go)).
 
 *   **Schema Registration**: Calls `toolWithRawSchema` to register raw JSON schemas.
-*   **Type Conversions**: Tool arguments are parsed from JSON values. Quantities and prices are parsed, validated, and formatted into strings (`%g`) to feed the SDK.
+*   **Type Conversions**: Tool arguments are parsed from JSON values. Quantities and prices are parsed, validated, and formatted as plain decimals (`formatDecimal`), never in scientific notation, which Binance rejects. Order ids are accepted as strings, because ids above 2^53 would be rounded as JSON numbers.
 *   **Trailing Stop Handling**: The `create_trailing_stop_order` tool accepts `callbackRate` in percent (e.g. `1.5` for 1.5%), validating it is in the range `0.1-20`. The adapter automatically converts this to basis points (BIPS) (e.g. `150`) as required by the Binance API.

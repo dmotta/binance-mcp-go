@@ -14,6 +14,8 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/dmotta/binance-mcp-go/internal/version"
 )
 
 type ShutdownFunc func(ctx context.Context) error
@@ -44,7 +46,7 @@ func Init(ctx context.Context, logFilePath string) (*Providers, error) {
 	res, err := resource.New(ctx,
 		resource.WithAttributes(
 			semconv.ServiceName("binance-mcp"),
-			semconv.ServiceVersion("1.0.0"),
+			semconv.ServiceVersion(version.Version),
 		),
 	)
 	if err != nil {

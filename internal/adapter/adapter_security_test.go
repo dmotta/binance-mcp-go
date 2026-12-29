@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 )
 
 // TestMCP05_ParameterPollutionIsEncodedNotInterpreted: a symbol carrying

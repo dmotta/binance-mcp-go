@@ -1,6 +1,7 @@
 package httpmw
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -216,6 +217,31 @@ func TestRetry_DeleteNotRetried(t *testing.T) {
 	}
 }
 
+// A backoff pause ends when the request's context does.
+func TestRetry_StopsWhenContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	calls := 0
+	rt := NewRetryTransport(rtFunc(func(*http.Request) (*http.Response, error) {
+		calls++
+		cancel()
+		return resp(503), nil
+	}))
+	if _, err := rt.RoundTrip(reqGet().WithContext(ctx)); !errors.Is(err, context.Canceled) || calls != 1 {
+		t.Fatalf("want context.Canceled after 1 call, got %v after %d", err, calls)
+	}
+}
+
+func TestRetry_DoesNotRetryRateLimitRefusal(t *testing.T) {
+	calls := 0
+	rt := NewRetryTransport(rtFunc(func(*http.Request) (*http.Response, error) {
+		calls++
+		return nil, &RateLimitError{Host: "h", RetryAfter: time.Hour}
+	}))
+	if _, err := rt.RoundTrip(reqGet()); err == nil || calls != 1 {
+		t.Fatalf("want 1 call and an error, got %d calls, err %v", calls, err)
+	}
+}
+
 // ─── Circuit Breaker ─────────────────────────────────────────────────────────
 
 func TestCircuitBreaker_PassesThroughSuccess(t *testing.T) {
@@ -262,20 +288,82 @@ func TestCircuitBreaker_Returns5xxResponseToCaller(t *testing.T) {
 	}
 }
 
+// Five failed spot reads must not block a request to another endpoint, and
+// above all not the closing of a futures position.
+func TestCircuitBreaker_IsPerEndpoint(t *testing.T) {
+	failing := rtFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet && r.URL.Host == "api.binance.com" {
+			return resp(503), nil
+		}
+		return resp(200), nil
+	})
+	rt := NewCircuitBreakerTransport(failing)
+	for i := 0; i < 5; i++ {
+		rt.RoundTrip(reqGet())
+	}
+	if _, err := rt.RoundTrip(reqGet()); err == nil {
+		t.Fatal("the breaker of the failing endpoint should be open")
+	}
+	for _, target := range []string{"https://fapi.binance.com/fapi/v1/order", "https://api.binance.com/api/v3/order"} {
+		r, _ := http.NewRequest(http.MethodPost, target, nil)
+		if out, err := rt.RoundTrip(r); err != nil || out.StatusCode != 200 {
+			t.Errorf("POST %s blocked by failures of another endpoint: %v", target, err)
+		}
+	}
+}
+
+// Requests the rate limiter refused never reached Binance; they must not open
+// the breaker and prolong the outage.
+func TestCircuitBreaker_IgnoresLocalRefusals(t *testing.T) {
+	var next error = &RateLimitError{Host: "h", RetryAfter: time.Hour}
+	rt := NewCircuitBreakerTransport(rtFunc(func(*http.Request) (*http.Response, error) {
+		if next != nil {
+			return nil, next
+		}
+		return resp(200), nil
+	}))
+	for i := 0; i < 10; i++ {
+		rt.RoundTrip(reqGet())
+	}
+	next = nil
+	if _, err := rt.RoundTrip(reqGet()); err != nil {
+		t.Fatalf("breaker opened on local refusals: %v", err)
+	}
+}
+
 // ─── Rate Limit ──────────────────────────────────────────────────────────────
 
-func TestRateLimit_PassesThroughAndTracksWeight(t *testing.T) {
-	r200 := resp(200)
-	r200.Header.Set(weightHeader, "42")
-	f := &fakeRT{responses: []*http.Response{r200}}
-	rt := NewRateLimitTransport(f).(*rateLimitTransport)
-
-	out, err := rt.RoundTrip(reqWithBody(""))
-	if err != nil || out.StatusCode != 200 {
-		t.Fatalf("want 200, got %v %v", out, err)
+// newTestLimiter returns a limiter with a fixed clock (30s into a minute) that
+// records waits instead of sleeping.
+func newTestLimiter(next http.RoundTripper) (*rateLimitTransport, *[]time.Duration) {
+	rt := NewRateLimitTransport(next).(*rateLimitTransport)
+	clock := time.Date(2026, 1, 1, 12, 0, 30, 0, time.UTC)
+	var waits []time.Duration
+	rt.now = func() time.Time { return clock }
+	rt.wait = func(_ context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		clock = clock.Add(d)
+		return nil
 	}
-	if got := rt.usedWeight.Load(); got != 42 {
-		t.Fatalf("want tracked weight 42, got %d", got)
+	return rt, &waits
+}
+
+func respWith(status int, header, value string) *http.Response {
+	r := resp(status)
+	r.Header.Set(header, value)
+	return r
+}
+
+func TestRateLimit_BelowThresholdNeverWaits(t *testing.T) {
+	f := &fakeRT{responses: []*http.Response{respWith(200, weightHeader, "42"), resp(200)}}
+	rt, waits := newTestLimiter(f)
+	for i := 0; i < 2; i++ {
+		if out, err := rt.RoundTrip(reqGet()); err != nil || out.StatusCode != 200 {
+			t.Fatalf("want 200, got %v %v", out, err)
+		}
+	}
+	if len(*waits) != 0 {
+		t.Fatalf("unexpected waits: %v", *waits)
 	}
 }
 
@@ -287,60 +375,81 @@ func TestRateLimit_PropagatesError(t *testing.T) {
 	}
 }
 
-func TestRateLimit_Handles429WithRetryAfter(t *testing.T) {
-	r := resp(http.StatusTooManyRequests)
-	r.Header.Set("Retry-After", "5")
-	f := &fakeRT{responses: []*http.Response{r}}
-	rt := NewRateLimitTransport(f).(*rateLimitTransport)
+// The 429 itself is returned immediately; the next request to that host waits.
+func TestRateLimit_429HoldsBackNextRequest(t *testing.T) {
+	f := &fakeRT{responses: []*http.Response{respWith(429, "Retry-After", "5"), resp(200), resp(200)}}
+	rt, waits := newTestLimiter(f)
 
-	var slept time.Duration
-	rt.sleep = func(d time.Duration) { slept = d } // no real blocking
-
-	out, err := rt.RoundTrip(reqWithBody(""))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	out, err := rt.RoundTrip(reqGet())
+	if err != nil || out.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("want the 429 surfaced, got %v %v", out, err)
 	}
-	if out.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("want 429 surfaced, got %d", out.StatusCode)
+	if len(*waits) != 0 {
+		t.Fatalf("the 429 response was delayed by %v", *waits)
 	}
-	if slept != 5*time.Second {
-		t.Fatalf("want sleep 5s from Retry-After, got %v", slept)
+	for i := 0; i < 2; i++ {
+		if _, err := rt.RoundTrip(reqGet()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(*waits) != 1 || (*waits)[0] != 5*time.Second {
+		t.Fatalf("want exactly one 5s wait, got %v", *waits)
 	}
 }
 
 func TestRateLimit_429ZeroRetryAfterDoesNotBlock(t *testing.T) {
-	r := resp(http.StatusTooManyRequests)
-	r.Header.Set("Retry-After", "0")
-	f := &fakeRT{responses: []*http.Response{r}}
-	rt := NewRateLimitTransport(f).(*rateLimitTransport)
-
-	called := false
-	rt.sleep = func(time.Duration) { called = true }
-
-	if _, err := rt.RoundTrip(reqWithBody("")); err != nil {
+	f := &fakeRT{responses: []*http.Response{respWith(429, "Retry-After", "0"), resp(200)}}
+	rt, waits := newTestLimiter(f)
+	rt.RoundTrip(reqGet())
+	if _, err := rt.RoundTrip(reqGet()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if called {
-		t.Fatal("Retry-After: 0 must not sleep")
+	if len(*waits) != 0 {
+		t.Fatalf("Retry-After: 0 must not wait, got %v", *waits)
 	}
 }
 
-func TestRateLimit_ThresholdTriggersSleep(t *testing.T) {
-	f := &fakeRT{responses: []*http.Response{resp(200)}}
-	rt := NewRateLimitTransport(f).(*rateLimitTransport)
-	rt.usedWeight.Store(weightThreshold) // at/over threshold
-
-	slept := false
-	rt.sleep = func(time.Duration) { slept = true }
-
-	if _, err := rt.RoundTrip(reqWithBody("")); err != nil {
+func TestRateLimit_ThresholdWaitsForNextMinute(t *testing.T) {
+	f := &fakeRT{responses: []*http.Response{respWith(200, weightHeader, "1100"), resp(200)}}
+	rt, waits := newTestLimiter(f)
+	rt.RoundTrip(reqGet())
+	if _, err := rt.RoundTrip(reqGet()); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !slept {
-		t.Fatal("expected sleep when weight at threshold")
+	if len(*waits) != 1 || (*waits)[0] != 30*time.Second {
+		t.Fatalf("want one 30s wait (until the next minute), got %v", *waits)
 	}
-	if rt.usedWeight.Load() != 0 {
-		t.Fatalf("weight should reset to 0 after sleeping, got %d", rt.usedWeight.Load())
+}
+
+// An upstream-controlled value must never hold a request for longer than it can
+// afford, nor overflow into "no limit at all".
+func TestRateLimit_LongBackoffFailsFast(t *testing.T) {
+	for _, value := range []string{"3600", "9223372036854775807"} {
+		f := &fakeRT{responses: []*http.Response{respWith(418, "Retry-After", value), resp(200)}}
+		rt, waits := newTestLimiter(f)
+		rt.RoundTrip(reqGet())
+
+		_, err := rt.RoundTrip(reqPost("x"))
+		var limited *RateLimitError
+		if !errors.As(err, &limited) || limited.RetryAfter > maxRetryAfter {
+			t.Errorf("Retry-After %s: want a bounded RateLimitError, got %v", value, err)
+		}
+		if len(*waits) != 0 || f.calls != 1 {
+			t.Errorf("Retry-After %s: waits=%v calls=%d; want no wait and no request", value, *waits, f.calls)
+		}
+	}
+}
+
+// Spot and futures have separate limits: a spot ban must not stop a futures
+// position from being closed.
+func TestRateLimit_IsPerHost(t *testing.T) {
+	f := &fakeRT{responses: []*http.Response{respWith(429, "Retry-After", "3600"), resp(200)}}
+	rt, waits := newTestLimiter(f)
+	rt.RoundTrip(reqGet()) // api.binance.com
+
+	futures, _ := http.NewRequest(http.MethodPost, "https://fapi.binance.com/fapi/v1/order", nil)
+	if out, err := rt.RoundTrip(futures); err != nil || out.StatusCode != 200 || len(*waits) != 0 {
+		t.Fatalf("futures request affected by a spot limit: %v %v waits=%v", out, err, *waits)
 	}
 }
 

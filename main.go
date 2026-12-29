@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -13,11 +12,11 @@ import (
 	"github.com/adshao/go-binance/v2/options"
 	"github.com/mark3labs/mcp-go/server"
 
-	"binance-mcp-go/internal/adapter"
-	"binance-mcp-go/internal/config"
-	"binance-mcp-go/internal/httpmw"
-	"binance-mcp-go/internal/observability"
-	"binance-mcp-go/internal/tools"
+	"github.com/dmotta/binance-mcp-go/internal/adapter"
+	"github.com/dmotta/binance-mcp-go/internal/config"
+	"github.com/dmotta/binance-mcp-go/internal/httpmw"
+	"github.com/dmotta/binance-mcp-go/internal/observability"
+	"github.com/dmotta/binance-mcp-go/internal/tools"
 )
 
 func main() {
@@ -39,18 +38,7 @@ func main() {
 
 	log := obs.Logger
 
-	// Middleware chain: OTel (outermost) → CB → Retry → RateLimit → transport
-	transport := httpmw.Chain(
-		http.DefaultTransport,
-		httpmw.NewOtelTransport,
-		httpmw.NewCircuitBreakerTransport,
-		httpmw.NewRetryTransport,
-		httpmw.NewRateLimitTransport,
-	)
-	httpClient := &http.Client{
-		Transport: transport,
-		Timeout:   cfg.Timeout,
-	}
+	httpClient := httpmw.NewHTTPClient(cfg.Timeout)
 
 	// Select API endpoints. These package-level flags must be set before
 	// NewClient, since the clients resolve their BaseURL at construction time.

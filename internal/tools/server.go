@@ -5,7 +5,8 @@ import (
 
 	"github.com/mark3labs/mcp-go/server"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/version"
 )
 
 // Server identity, reported in the MCP initialize handshake. A single source of
@@ -13,7 +14,7 @@ import (
 // (OWASP MCP09:2025, Shadow MCP Servers).
 const (
 	ServerName    = "binance-mcp"
-	ServerVersion = "1.0.0"
+	ServerVersion = version.Version
 )
 
 // Options configures the hardened MCP server.

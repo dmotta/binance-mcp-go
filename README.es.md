@@ -61,11 +61,11 @@ Para una explicación exhaustiva de cada línea de código y patrón utilizado, 
 
 *   **Hexagonal Clean Architecture**: Desacoplamiento estricto a través de la interfaz `BinancePort`. Facilidad de pruebas unitarias mediante mocks generados.
 *   **Resiliencia HTTP de Grado Industrial**:
-    *   **Rate Limiting Dinámico**: Intercepta cabeceras `X-Mbx-Used-Weight-1M` de Binance y pausa preventivamente antes de recibir ban-limits (HTTP 418 / 429).
-    *   **Circuit Breaker (Disyuntor)**: Impide peticiones innecesarias tras 5 fallos consecutivos del servidor usando `gobreaker`.
-    *   **Políticas de Reintento**: Estrategia de reintento exponencial (`backoff`) con protección de idempotencia (no reintenta peticiones de trading con cuerpos que no se puedan rebobinar).
+    *   **Rate Limiting Dinámico**: Intercepta cabeceras `X-Mbx-Used-Weight-1M` de Binance y pausa preventivamente antes de recibir ban-limits (HTTP 418 / 429). Los límites se llevan por host y ninguna petición espera más que su propio timeout.
+    *   **Circuit Breaker (Disyuntor)**: Impide peticiones innecesarias tras 5 fallos consecutivos del servidor usando `gobreaker`, por endpoint, para que una lectura fallida no impida cerrar una posición.
+    *   **Políticas de Reintento**: Estrategia de reintento exponencial (`backoff`) con protección de idempotencia (solo se reintentan lecturas; órdenes, cancelaciones y transferencias se envían como máximo una vez).
     *   **Observabilidad Completa**: Telemetría de trazas y métricas integrada con **OpenTelemetry** y estructuración de logs estructurados en JSON vía `slog`.
-*   **Gestión Inteligente de Cierre de Posiciones**: Deducción dinámica del sentido (`BUY`/`SELL`) y modo (`Hedge` vs `One-way`) para el cierre exacto de posiciones en contratos de Futuros.
+*   **Gestión Inteligente de Cierre de Posiciones**: Deducción dinámica del sentido (`BUY`/`SELL`) y modo (`Hedge` vs `One-way`) para el cierre exacto de posiciones en contratos de Futuros. En modo Hedge se cierran ambas patas.
 
 ---
 
@@ -94,7 +94,7 @@ El servidor se configura a través de las siguientes variables de entorno:
 | :--- | :--- | :--- | :--- | :--- |
 | `BINANCE_API_KEY` | String | **Sí** | - | Clave de API de Binance para Spot y Opciones. |
 | `BINANCE_SECRET_KEY` | String | **Sí** | - | Firma secreta de API de Binance correspondientes a Spot y Opciones. |
-| `BINANCE_TESTNET` | Boolean | No | `false` | Activa la red de pruebas (Testnet) para Spot y Futuros. |
+| `BINANCE_TESTNET` | Boolean | No | `false` | Activa la red de pruebas (Testnet) para Spot y Futuros. Un valor inválido (p. ej. `yes`) detiene el servidor en lugar de usar producción. |
 | `BINANCE_FUTURES_API_KEY` | String | No | *(Copia `BINANCE_API_KEY`)* | Clave de API específica para Futuros (requerido en Testnet). |
 | `BINANCE_FUTURES_SECRET_KEY`| String | No | *(Copia `BINANCE_SECRET_KEY`)* | Secreto de API específico para Futuros (requerido en Testnet). |
 | `LOG_FILE` | String | No | *(Path en Cache Dir / Temp)*| Ubicación física del archivo de logs y telemetría (.log). |
@@ -108,7 +108,7 @@ El servidor se configura a través de las siguientes variables de entorno:
 ## 🚀 Cómo Empezar
 
 ### Requisitos Previos
-*   **Go** (versión 1.26+ requerida)
+*   **Go** (versión 1.26.12+ requerida; las 1.26 anteriores tienen vulnerabilidades conocidas en la biblioteca estándar)
 *   Una cuenta de Binance con claves API habilitadas (Spot y/o Futuros).
 
 ### 1. Clonar y Compilar

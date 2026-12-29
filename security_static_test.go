@@ -134,6 +134,40 @@ func TestMCP07_TLSVerificationNeverDisabled(t *testing.T) {
 	}
 }
 
+// TestMCP01_OnlyTheHardenedHTTPClientIsUsed: every request carries the API key,
+// so every client must come from httpmw.NewHTTPClient, which refuses redirects.
+func TestMCP01_OnlyTheHardenedHTTPClientIsUsed(t *testing.T) {
+	for path, f := range productionFiles(t) {
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			pkg, _ := sel.X.(*ast.Ident)
+			if pkg == nil || pkg.Name != "http" || filepath.ToSlash(path) == "internal/httpmw/client.go" {
+				return true
+			}
+			if sel.Sel.Name == "Client" || sel.Sel.Name == "DefaultClient" {
+				t.Errorf("%s uses http.%s; use httpmw.NewHTTPClient", path, sel.Sel.Name)
+			}
+			return true
+		})
+	}
+	main, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(main)
+	if !strings.Contains(src, "httpmw.NewHTTPClient(") {
+		t.Error("main.go does not build its client with httpmw.NewHTTPClient")
+	}
+	for _, c := range []string{"spotClient", "futuresClient", "optsClient"} {
+		if !strings.Contains(src, c+".HTTPClient = httpClient") {
+			t.Errorf("%s does not use the hardened HTTP client", c)
+		}
+	}
+}
+
 // TestMCP07_AllBinanceEndpointsUseHTTPS checks the endpoints actually selected
 // for production and testnet, for every client main.go builds.
 func TestMCP07_AllBinanceEndpointsUseHTTPS(t *testing.T) {
@@ -174,6 +208,20 @@ func TestMCP04_NoDependencyReplacement(t *testing.T) {
 	sum, err := os.Stat("go.sum")
 	if err != nil || sum.Size() == 0 {
 		t.Error("go.sum is missing or empty; dependency hashes are not pinned")
+	}
+}
+
+// TestMCP04_ModulePathMatchesRepository: `go install` and `go get` refuse a
+// module whose declared path differs from where it is published, which pushes
+// users to unverified ways of getting the binary.
+func TestMCP04_ModulePathMatchesRepository(t *testing.T) {
+	mod, err := os.ReadFile("go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "module github.com/dmotta/binance-mcp-go"
+	if first, _, _ := strings.Cut(string(mod), "\n"); strings.TrimSpace(first) != want {
+		t.Errorf("go.mod declares %q, want %q", first, want)
 	}
 }
 

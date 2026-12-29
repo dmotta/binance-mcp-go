@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -12,7 +14,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
-	"binance-mcp-go/internal/redact"
+	"github.com/dmotta/binance-mcp-go/internal/redact"
 )
 
 // Audit outcomes recorded for every tools/call.
@@ -29,6 +31,10 @@ const AuditEvent = "mcp.tool_call"
 // maxAuditString bounds any single string written to the audit log, so a
 // hostile argument cannot flood the log file.
 const maxAuditString = 256
+
+// maxAuditArgs bounds how many arguments one record holds, for the same reason.
+// No tool declares anywhere near this many.
+const maxAuditArgs = 32
 
 // validationPrefix is how mcp-go (v0.54) prefixes input-schema validation
 // failures. TestMCP08_RejectedCallIsAudited pins this coupling: if a library
@@ -92,15 +98,15 @@ func (a *auditor) write(ctx context.Context, id any, req *mcp.CallToolRequest, o
 	}
 	attrs := []slog.Attr{
 		slog.String("session_id", sessionID(ctx)),
-		slog.String("request_id", fmt.Sprint(id)),
-		slog.String("tool", truncate(req.Params.Name)),
+		slog.String("request_id", auditString(fmt.Sprint(id))),
+		slog.String("tool", auditString(req.Params.Name)),
 		slog.String("risk", string(risk)),
 		slog.String("outcome", outcome),
 		slog.Int64("duration_ms", durMs),
 		slog.Any("args", auditArgs(req.GetArguments())),
 	}
 	if detail != "" {
-		attrs = append(attrs, slog.String("detail", truncate(redact.String(detail))))
+		attrs = append(attrs, slog.String("detail", auditString(detail)))
 	}
 	level := slog.LevelInfo
 	if outcome != OutcomeOK {
@@ -113,22 +119,28 @@ func (a *auditor) write(ctx context.Context, id any, req *mcp.CallToolRequest, o
 // masked, string values are redacted and truncated. Argument values are never
 // trusted — they come from the model, which may be under prompt injection.
 func auditArgs(args map[string]any) map[string]any {
-	out := make(map[string]any, len(args))
-	for k, v := range args {
-		key := truncate(k)
+	keys := slices.Sorted(maps.Keys(args))
+	out := make(map[string]any, min(len(keys), maxAuditArgs+1))
+	if omitted := len(keys) - maxAuditArgs; omitted > 0 {
+		keys = keys[:maxAuditArgs]
+		out["_omitted_args"] = omitted
+	}
+	for _, k := range keys {
+		v := args[k]
+		key := auditString(k)
 		if isSecretKey(k) {
 			out[key] = "REDACTED"
 			continue
 		}
 		switch val := v.(type) {
 		case string:
-			out[key] = truncate(redact.String(val))
+			out[key] = auditString(val)
 		case float64, int, int64, bool, nil:
 			out[key] = val
 		default:
 			// Nested objects/arrays: store a bounded, redacted rendering
 			// instead of the raw structure.
-			out[key] = truncate(redact.String(fmt.Sprint(val)))
+			out[key] = auditString(fmt.Sprint(val))
 		}
 	}
 	return out
@@ -163,12 +175,19 @@ func resultText(res *mcp.CallToolResult) string {
 	return ""
 }
 
-// truncate bounds s to maxAuditString bytes without splitting a UTF-8 rune.
-func truncate(s string) string {
-	if len(s) <= maxAuditString {
+// auditString makes an untrusted string safe to log: redacted, then bounded.
+// The first cut keeps the cost of redacting a huge string constant. It cannot
+// expose anything: a credential cut short is still redacted.
+func auditString(s string) string {
+	return truncate(redact.String(truncate(s, 16*maxAuditString)), maxAuditString)
+}
+
+// truncate bounds s to limit bytes without splitting a UTF-8 rune.
+func truncate(s string, limit int) string {
+	if len(s) <= limit {
 		return s
 	}
-	cut := maxAuditString
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(s[cut]) {
 		cut--
 	}

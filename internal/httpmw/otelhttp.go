@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
-	"binance-mcp-go/internal/redact"
+	"github.com/dmotta/binance-mcp-go/internal/redact"
 )
 
 type otelTransport struct {

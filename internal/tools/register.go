@@ -2,7 +2,7 @@
 package tools
 
 import (
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/server"
 )

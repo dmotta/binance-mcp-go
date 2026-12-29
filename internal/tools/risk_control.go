@@ -2,9 +2,8 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -17,16 +16,16 @@ func registerCreateStopLossOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":    {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":      {"type":"string","enum":["BUY","SELL"]},
-			"quantity":  {"type":"number","minimum":0},
-			"stopPrice": {"type":"number","minimum":0}
+			"quantity":  {"type":"number","exclusiveMinimum":0},
+			"stopPrice": {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := b.CreateStopLossOrder(ctx, port.StopOrderParams{
 			Symbol:    getString(req, "symbol"),
 			Side:      getString(req, "side"),
-			Quantity:  fmt.Sprintf("%g", getFloat(req, "quantity")),
-			StopPrice: fmt.Sprintf("%g", getFloat(req, "stopPrice")),
+			Quantity:  formatDecimal(getFloat(req, "quantity")),
+			StopPrice: formatDecimal(getFloat(req, "stopPrice")),
 		})
 		if err != nil {
 			return resultErr("create_stop_loss_order failed: %v", err)
@@ -42,16 +41,16 @@ func registerCreateTakeProfitOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":    {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":      {"type":"string","enum":["BUY","SELL"]},
-			"quantity":  {"type":"number","minimum":0},
-			"stopPrice": {"type":"number","minimum":0}
+			"quantity":  {"type":"number","exclusiveMinimum":0},
+			"stopPrice": {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := b.CreateTakeProfitOrder(ctx, port.StopOrderParams{
 			Symbol:    getString(req, "symbol"),
 			Side:      getString(req, "side"),
-			Quantity:  fmt.Sprintf("%g", getFloat(req, "quantity")),
-			StopPrice: fmt.Sprintf("%g", getFloat(req, "stopPrice")),
+			Quantity:  formatDecimal(getFloat(req, "quantity")),
+			StopPrice: formatDecimal(getFloat(req, "stopPrice")),
 		})
 		if err != nil {
 			return resultErr("create_take_profit_order failed: %v", err)
@@ -67,18 +66,18 @@ func registerCreateStopLimitOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":     {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":       {"type":"string","enum":["BUY","SELL"]},
-			"quantity":   {"type":"number","minimum":0},
-			"stopPrice":  {"type":"number","minimum":0},
-			"limitPrice": {"type":"number","minimum":0}
+			"quantity":   {"type":"number","exclusiveMinimum":0},
+			"stopPrice":  {"type":"number","exclusiveMinimum":0},
+			"limitPrice": {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := b.CreateStopLimitOrder(ctx, port.StopLimitOrderParams{
 			Symbol:     getString(req, "symbol"),
 			Side:       getString(req, "side"),
-			Quantity:   fmt.Sprintf("%g", getFloat(req, "quantity")),
-			StopPrice:  fmt.Sprintf("%g", getFloat(req, "stopPrice")),
-			LimitPrice: fmt.Sprintf("%g", getFloat(req, "limitPrice")),
+			Quantity:   formatDecimal(getFloat(req, "quantity")),
+			StopPrice:  formatDecimal(getFloat(req, "stopPrice")),
+			LimitPrice: formatDecimal(getFloat(req, "limitPrice")),
 		})
 		if err != nil {
 			return resultErr("create_stop_limit_order failed: %v", err)
@@ -94,7 +93,7 @@ func registerCreateTrailingStopOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":       {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":         {"type":"string","enum":["BUY","SELL"]},
-			"quantity":     {"type":"number","minimum":0},
+			"quantity":     {"type":"number","exclusiveMinimum":0},
 			"callbackRate": {"type":"number","minimum":0.1,"maximum":20,"description":"Trailing distance as a percent of price (unit: percent, NOT BIPS). Example: 1.5 means 1.5% (sent to Binance as trailingDelta=150 BIPS). Valid range: 0.1 to 20."}
 		}
 	}`)
@@ -102,7 +101,7 @@ func registerCreateTrailingStopOrder(s *server.MCPServer, b port.BinancePort) {
 		res, err := b.CreateTrailingStopOrder(ctx, port.TrailingStopOrderParams{
 			Symbol:       getString(req, "symbol"),
 			Side:         getString(req, "side"),
-			Quantity:     fmt.Sprintf("%g", getFloat(req, "quantity")),
+			Quantity:     formatDecimal(getFloat(req, "quantity")),
 			CallbackRate: getFloat(req, "callbackRate"),
 		})
 		if err != nil {
@@ -119,22 +118,22 @@ func registerCreateOCOOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":         {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":           {"type":"string","enum":["BUY","SELL"]},
-			"quantity":       {"type":"number","minimum":0},
-			"price":          {"type":"number","minimum":0},
-			"stopPrice":      {"type":"number","minimum":0},
-			"stopLimitPrice": {"type":"number","minimum":0}
+			"quantity":       {"type":"number","exclusiveMinimum":0},
+			"price":          {"type":"number","exclusiveMinimum":0},
+			"stopPrice":      {"type":"number","exclusiveMinimum":0},
+			"stopLimitPrice": {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		p := port.OCOOrderParams{
 			Symbol:    getString(req, "symbol"),
 			Side:      getString(req, "side"),
-			Quantity:  fmt.Sprintf("%g", getFloat(req, "quantity")),
-			Price:     fmt.Sprintf("%g", getFloat(req, "price")),
-			StopPrice: fmt.Sprintf("%g", getFloat(req, "stopPrice")),
+			Quantity:  formatDecimal(getFloat(req, "quantity")),
+			Price:     formatDecimal(getFloat(req, "price")),
+			StopPrice: formatDecimal(getFloat(req, "stopPrice")),
 		}
 		if slp := getFloat(req, "stopLimitPrice"); slp > 0 {
-			p.StopLimitPrice = fmt.Sprintf("%g", slp)
+			p.StopLimitPrice = formatDecimal(slp)
 		}
 		res, err := b.CreateOCOOrder(ctx, p)
 		if err != nil {

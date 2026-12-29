@@ -2,9 +2,8 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -17,16 +16,16 @@ func registerCreateOptionOrder(s *server.MCPServer, b port.BinancePort) {
 		"properties":{
 			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":     {"type":"string","enum":["BUY","SELL"]},
-			"quantity": {"type":"number","minimum":0},
-			"price":    {"type":"number","minimum":0}
+			"quantity": {"type":"number","exclusiveMinimum":0},
+			"price":    {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := b.CreateOptionOrder(ctx, port.OptionOrderParams{
 			Symbol:   getString(req, "symbol"),
 			Side:     getString(req, "side"),
-			Quantity: fmt.Sprintf("%g", getFloat(req, "quantity")),
-			Price:    fmt.Sprintf("%g", getFloat(req, "price")),
+			Quantity: formatDecimal(getFloat(req, "quantity")),
+			Price:    formatDecimal(getFloat(req, "price")),
 		})
 		if err != nil {
 			return resultErr("create_option_order failed: %v", err)

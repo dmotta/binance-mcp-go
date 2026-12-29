@@ -2,9 +2,8 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -109,7 +108,7 @@ func registerTransferFunds(s *server.MCPServer, b port.BinancePort) {
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		err := b.TransferFunds(ctx, port.TransferFundsParams{
 			Asset:       getString(req, "asset"),
-			Amount:      fmt.Sprintf("%g", getFloat(req, "amount")),
+			Amount:      formatDecimal(getFloat(req, "amount")),
 			FromAccount: getString(req, "fromAccount"),
 			ToAccount:   getString(req, "toAccount"),
 		})
