@@ -131,7 +131,7 @@ classDiagram
         +CancelOrder(ctx, p CancelOrderParams) (*Order, error)
         +GetOpenOrders(ctx, p GetOpenOrdersParams) ([]Order, error)
         +GetOrderStatus(ctx, p GetOrderStatusParams) (*Order, error)
-        +ClosePosition(ctx, symbol string) (*OrderResult, error)
+        +ClosePosition(ctx, symbol string) ([]OrderResult, error)
         +GetBalance(ctx, asset string) ([]Balance, error)
         +SetLeverage(ctx, p SetLeverageParams) error
     }
@@ -155,7 +155,7 @@ classDiagram
 
     class circuitBreakerTransport {
         -next: http.RoundTripper
-        -cb: *gobreaker.CircuitBreaker
+        -breakers: map[string]*gobreaker.CircuitBreaker
         +RoundTrip(...)
     }
 
@@ -202,7 +202,7 @@ El archivo [main.go](../main.go) actúa como el inicializador (orquestador) del 
 ### 2. Módulo de Configuración (`internal/config`)
 Ubicado en [config.go](../internal/config/config.go), gestiona la lectura de variables de entorno con valores por defecto seguros:
 *   `BINANCE_API_KEY` y `BINANCE_SECRET_KEY`: Requeridas obligatoriamente para inicializar la conexión.
-*   `BINANCE_TESTNET`: Define si se apunta a los dominios de prueba.
+*   `BINANCE_TESTNET`: Define si se apunta a los dominios de prueba. Un valor que no sea booleano detiene el servidor, de modo que una errata nunca selecciona producción.
 *   `TIMEOUT_SECONDS`: Controla el tiempo de espera por defecto de las llamadas HTTP (30 segundos por defecto).
 *   `BINANCE_FUTURES_API_KEY`: Las APIs de Futuros en Testnet a menudo requieren API Keys diferentes de Spot; este módulo lo soporta de forma nativa cayendo al API Key por defecto si no está definido.
 *   `defaultLogPath()`: Localiza la carpeta de caché del sistema para guardar los logs locales (por ejemplo, en `Library/Caches/binance-mcp/` en macOS).
@@ -219,24 +219,25 @@ Ubicado en [observability.go](../internal/observability/observability.go), estab
 ---
 
 ### 4. Middlewares de Transporte HTTP (`internal/httpmw`)
-Este módulo redefine el comportamiento de `http.RoundTripper` para interceptar cada petición HTTP saliente. Utiliza un patrón de decoración mediante la función `Chain(...)` en [chain.go](../internal/httpmw/chain.go) que crea la siguiente secuencia:
+Este módulo redefine el comportamiento de `http.RoundTripper` para interceptar cada petición HTTP saliente. Utiliza un patrón de decoración mediante la función `Chain(...)` en [chain.go](../internal/httpmw/chain.go). `NewHTTPClient`, en [client.go](../internal/httpmw/client.go), construye el cliente y además rechaza las redirecciones: seguirlas enviaría la API key y la petición firmada a otro host. La secuencia es:
 
 #### A. Telemetría (`otelhttp.go`)
 El middleware [otelhttp.go](../internal/httpmw/otelhttp.go) abre un Span de OpenTelemetry en cada solicitud REST externa, inyectando atributos clave como `http.method`, `http.url` y registrando errores y códigos de estado en la telemetría. Además, incrementa un contador global `http.client.requests`.
 
 #### B. Disyuntor / Circuit Breaker (`circuitbreaker.go`)
-Usa `github.com/sony/gobreaker/v2` en [circuitbreaker.go](../internal/httpmw/circuitbreaker.go). Si el servidor de Binance devuelve errores HTTP >= 500 consecutivamente 5 veces, el circuito entra en estado **Abierto (Open)** y rechaza inmediatamente las peticiones futuras de forma local durante un período de enfriamiento para evitar desperdiciar hilos y mitigar la congestión del servidor remoto.
+Usa `github.com/sony/gobreaker/v2` en [circuitbreaker.go](../internal/httpmw/circuitbreaker.go). Hay un disyuntor por endpoint (método, host y ruta), así que los fallos de uno nunca bloquean a otro. Si un endpoint devuelve errores HTTP >= 500 consecutivamente 5 veces, el circuito entra en estado **Abierto (Open)** y rechaza inmediatamente las peticiones futuras de forma local durante un período de enfriamiento para evitar desperdiciar hilos y mitigar la congestión del servidor remoto.
 
 #### C. Políticas de Reintento (`retry.go`)
 Implementado en [retry.go](../internal/httpmw/retry.go):
 *   Realiza hasta **3 intentos** con un algoritmo de retroceso exponencial (`backoff`) con fluctuación aleatoria (`jitter`) para evitar el problema de la manada atronadora.
-*   **Seguridad de Idempotencia**: Contiene una validación crítica. Si la petición tiene un cuerpo de solicitud (`req.Body`) que no se puede rebobinar (`req.GetBody == nil`), se omite el reintento. Esto previene reintentar órdenes de trading pendientes cuya re-ejecución podría duplicar una transacción de mercado.
+*   **Seguridad de Idempotencia**: Solo se reintentan `GET` y `HEAD`. Las órdenes, cancelaciones y transferencias se envían como máximo una vez, porque un 5xx o una conexión caída pueden llegar después de que Binance haya ejecutado la petición. Las pausas entre intentos terminan cuando lo hace el contexto de la petición.
 
 #### D. Límite de Tasa / Rate Limiting (`ratelimit.go`)
 Implementado en [ratelimit.go](../internal/httpmw/ratelimit.go):
-*   Binance impone un límite de peso de solicitud de 1200 por minuto. Este middleware lee la cabecera `X-Mbx-Used-Weight-1M` devuelta en cada respuesta HTTP de Binance y actualiza un contador atómico local.
+*   Binance impone un límite de peso de solicitud de 1200 por minuto. Este middleware lee la cabecera `X-Mbx-Used-Weight-1M` devuelta en cada respuesta HTTP de Binance para conocer el peso consumido.
 *   Si el peso acumulado cruza un **umbral de advertencia** (`weightThreshold = 1100`), el middleware bloquea automáticamente las solicitudes de forma preventiva hasta el inicio del siguiente minuto para evitar bloqueos drásticos (HTTP 429 / 418 IP ban).
-*   En caso de recibir una respuesta de saturación, analiza la cabecera `Retry-After` y bloquea el hilo cliente durante el período exacto solicitado por el servidor de Binance.
+*   Si recibe un HTTP 429/418, devuelve la respuesta de inmediato y retiene las siguientes peticiones a ese host durante el tiempo indicado en `Retry-After`.
+*   El estado se guarda por host, así que un límite de spot no retrasa futuros. Una petición que tendría que esperar más que su plazo (o más de un minuto) falla al instante con `RateLimitError` y no se envía.
 
 ---
 
@@ -267,6 +268,7 @@ El archivo [adapter.go](../internal/adapter/adapter.go) implementa la interfaz `
     2.  Busca la posición activa y lee el signo del tamaño de la posición (`PositionAmt`). Un valor positivo representa una posición en Largo (Long); un valor negativo representa una posición en Corto (Short).
     3.  Determina la dirección contraria para cerrar la posición (e.g., si está en Long, cierra mediante una orden `SELL` de mercado).
     4.  Valida si la cuenta opera bajo **Hedge Mode** (donde se deben especificar explícitamente los lados LONG/SHORT) o **One-Way Mode** (donde se utiliza el parámetro `ReduceOnly` para garantizar la reducción estricta de la posición sin abrir una nueva de sentido contrario).
+    5.  En Hedge Mode cierra todas las patas abiertas (LONG y SHORT). Si una falla, la otra se cierra igualmente y el error informa de ambos resultados.
 
 ---
 
@@ -300,5 +302,5 @@ func registerCreateSpotOrder(s *server.MCPServer, b port.BinancePort) {
 ```
 
 #### Detalles de Implementación de Herramientas:
-*   **Manejo de Tipos**: Las APIs JSON-RPC del cliente transmiten números flotantes para cantidades y precios. Las herramientas realizan la conversión y redondeo necesario a Strings de punto flotante formateado (`%g`), que es el formato que requiere Binance.
+*   **Manejo de Tipos**: Las APIs JSON-RPC del cliente transmiten números flotantes para cantidades y precios. Las herramientas los convierten a decimales sin exponente (`formatDecimal`), porque Binance rechaza la notación científica. Los IDs de orden se aceptan como string, ya que por encima de 2^53 se redondearían como números JSON.
 *   **Validaciones en Trailing Stops**: Valida en la herramienta `create_trailing_stop_order` que el ratio `callbackRate` esté en formato de porcentaje directo (entre `0.1` y `20` por ciento). Internamente, el puerto multiplica este valor por 100 para convertirlo a BIPS (unidades de punto básico, de 10 a 2000), tal y como lo requiere la API oficial de Binance.

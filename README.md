@@ -60,11 +60,11 @@ For a thorough explanation of every code path and pattern used, see the [Detaile
 
 *   **Hexagonal Clean Architecture**: Strict decoupling through the `BinancePort` interface. Easy unit testing via generated mocks.
 *   **Industrial-Grade HTTP Resilience**:
-    *   **Dynamic Rate Limiting**: Intercepts Binance's `X-Mbx-Used-Weight-1M` headers and preemptively pauses before hitting ban limits (HTTP 418 / 429).
-    *   **Circuit Breaker**: Blocks unnecessary requests after 5 consecutive server failures using `gobreaker`.
-    *   **Retry Policies**: Exponential backoff retry strategy with idempotency protection (does not retry trading requests whose bodies cannot be rewound).
+    *   **Dynamic Rate Limiting**: Intercepts Binance's `X-Mbx-Used-Weight-1M` headers and preemptively pauses before hitting ban limits (HTTP 418 / 429). Limits are tracked per host, and a request never waits past its own timeout.
+    *   **Circuit Breaker**: Blocks unnecessary requests after 5 consecutive server failures using `gobreaker`, per endpoint, so a failing read cannot block closing a position.
+    *   **Retry Policies**: Exponential backoff retry strategy with idempotency protection (only reads are retried; orders, cancellations and transfers are sent at most once).
     *   **Full Observability**: Trace and metrics telemetry integrated with **OpenTelemetry**, plus structured JSON logging via `slog`.
-*   **Smart Position Closing**: Dynamically infers side (`BUY`/`SELL`) and mode (`Hedge` vs `One-way`) for exact position closing on Futures contracts.
+*   **Smart Position Closing**: Dynamically infers side (`BUY`/`SELL`) and mode (`Hedge` vs `One-way`) for exact position closing on Futures contracts. In Hedge mode both legs are closed.
 
 ---
 
@@ -93,7 +93,7 @@ The server is configured through the following environment variables:
 | :--- | :--- | :--- | :--- | :--- |
 | `BINANCE_API_KEY` | String | **Yes** | - | Binance API key for Spot and Options. |
 | `BINANCE_SECRET_KEY` | String | **Yes** | - | Binance API secret matching Spot and Options. |
-| `BINANCE_TESTNET` | Boolean | No | `false` | Enables Testnet for Spot and Futures. |
+| `BINANCE_TESTNET` | Boolean | No | `false` | Enables Testnet for Spot and Futures. An invalid value (e.g. `yes`) stops the server instead of falling back to production. |
 | `BINANCE_FUTURES_API_KEY` | String | No | *(copies `BINANCE_API_KEY`)* | Futures-specific API key (required on Testnet). |
 | `BINANCE_FUTURES_SECRET_KEY`| String | No | *(copies `BINANCE_SECRET_KEY`)* | Futures-specific API secret (required on Testnet). |
 | `LOG_FILE` | String | No | *(path in cache/temp dir)*| Physical location of the log and telemetry file (.log). |

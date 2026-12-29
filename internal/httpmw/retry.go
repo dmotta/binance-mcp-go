@@ -1,6 +1,7 @@
 package httpmw
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -74,15 +75,21 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 		resp, err = t.next.RoundTrip(attemptReq)
 		if err != nil {
-			if attempt < maxRetryAttempts-1 {
-				time.Sleep(b.Duration())
-				continue
+			// Retrying a request the rate limiter refused cannot succeed.
+			var limited *RateLimitError
+			if attempt == maxRetryAttempts-1 || errors.As(err, &limited) {
+				return resp, err
 			}
-			return resp, err
+			if sleepContext(req.Context(), b.Duration()) != nil {
+				return resp, err // out of time: surface the original failure
+			}
+			continue
 		}
 		if resp.StatusCode >= 500 && attempt < maxRetryAttempts-1 {
 			resp.Body.Close()
-			time.Sleep(b.Duration())
+			if werr := sleepContext(req.Context(), b.Duration()); werr != nil {
+				return nil, werr
+			}
 			continue
 		}
 		return resp, nil

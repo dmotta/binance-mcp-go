@@ -64,3 +64,44 @@ func TestError_NilSafe(t *testing.T) {
 		t.Fatalf("signature leaked: %q", got)
 	}
 }
+
+// TestMCP01_RedactsEveryCredentialForm covers the forms a credential travels in
+// besides a plain query string.
+func TestMCP01_RedactsEveryCredentialForm(t *testing.T) {
+	for _, in := range []string{
+		`{"apiKey":"LEAK","symbol":"BTCUSDT"}`,
+		`{"secretKey" : "LEAK"}`,
+		`{\"apiKey\":\"LEAK\"}`,
+		`X-MBX-APIKEY: LEAK`,
+		`map[X-Mbx-Apikey:[LEAK]]`,
+		`BINANCE_API_KEY=LEAK`,
+		`BINANCE_SECRET_KEY=LEAK`,
+		`redirect=https%3A%2F%2Fx%3Fsignature%3DLEAK`,
+	} {
+		if got := String(in); strings.Contains(got, "LEAK") {
+			t.Errorf("String(%s) = %s", in, got)
+		}
+	}
+	for _, in := range []string{
+		"https://x/y?a=1;b=2&api_key=LEAK",
+		"https://x/y?a=1;signature=LEAK",
+		"https://x/y?a=1&signature=LEAK",
+		"https://x/y?a=%zz&signature=LEAK",
+	} {
+		if got := URL(in); strings.Contains(got, "LEAK") {
+			t.Errorf("URL(%s) = %s", in, got)
+		}
+	}
+}
+
+func TestString_KeepsOrdinaryErrorsReadable(t *testing.T) {
+	for _, in := range []string{
+		"<APIError> code=-2014, msg=API-key format invalid.",
+		"<APIError> code=-1022, msg=Signature for this request is not valid.",
+		"<APIError> code=-2011, msg=Unknown order sent.",
+	} {
+		if got := String(in); got != in {
+			t.Errorf("String(%q) = %q; nothing here is a credential", in, got)
+		}
+	}
+}

@@ -83,22 +83,15 @@ func Load() (*Config, error) {
 		}
 	}
 
-	testnet := false
-	if v := os.Getenv("BINANCE_TESTNET"); v != "" {
-		if b, err := strconv.ParseBool(v); err == nil {
-			testnet = b
-		}
+	// A typo in either flag must not silently select real money or full
+	// trading access.
+	testnet, err := strictBool("BINANCE_TESTNET")
+	if err != nil {
+		return nil, err
 	}
-
-	// Security-relevant flag: an unparseable value must fail closed (refuse to
-	// start) rather than silently fall back to full trading access.
-	readOnly := false
-	if v := os.Getenv("BINANCE_READ_ONLY"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return nil, fmt.Errorf("BINANCE_READ_ONLY must be a boolean (true/false), got %q", v)
-		}
-		readOnly = b
+	readOnly, err := strictBool("BINANCE_READ_ONLY")
+	if err != nil {
+		return nil, err
 	}
 
 	futAPIKey := os.Getenv("BINANCE_FUTURES_API_KEY")
@@ -120,6 +113,21 @@ func Load() (*Config, error) {
 		Testnet:          testnet,
 		ReadOnly:         readOnly,
 	}, nil
+}
+
+// strictBool reads a security-relevant boolean flag: unset is false, and an
+// unparseable value fails closed (the server refuses to start) rather than
+// falling back to a default.
+func strictBool(name string) (bool, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return false, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s must be a boolean (true/false), got %q", name, v)
+	}
+	return b, nil
 }
 
 func defaultLogPath() string {

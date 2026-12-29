@@ -8,11 +8,17 @@
     },
     "description": "Cancel a futures conditional (algo) order by its algoId — for the STOP_MARKET/TAKE_PROFIT_MARKET orders placed by create_contract_order. Regular orders are canceled with cancel_order instead.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "algoId": {
-          "description": "The algoId returned by create_contract_order or get_open_algo_orders",
+          "description": "The algoId returned by create_contract_order or get_open_algo_orders. Pass it as a string: ids can exceed 2^53 and would be rounded as JSON numbers",
+          "maximum": 9007199254740991,
           "minimum": 1,
-          "type": "integer"
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -31,6 +37,7 @@
     },
     "description": "Cancel all open orders for a symbol (spot or futures)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "market": {
           "default": "spot",
@@ -61,6 +68,7 @@
     },
     "description": "Cancel a single order (spot or futures)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "market": {
           "default": "spot",
@@ -71,8 +79,14 @@
           "type": "string"
         },
         "orderId": {
+          "description": "Pass it as a string: ids can exceed 2^53 and would be rounded as JSON numbers",
+          "maximum": 9007199254740991,
           "minimum": 1,
-          "type": "integer"
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -94,8 +108,9 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Close entire futures position for a symbol",
+    "description": "Close the entire futures position for a symbol at market. In hedge mode this closes both the LONG and the SHORT leg. Returns one order per closed leg.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -118,19 +133,20 @@
     },
     "description": "Create a futures/contract order. STOP_MARKET and TAKE_PROFIT_MARKET are placed via the Algo Order API and return an algoId (NOT an orderId): list them with get_open_algo_orders and cancel them with cancel_algo_order, never with cancel_order.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "closePosition": {
           "description": "Close the entire position when triggered (STOP_MARKET/TAKE_PROFIT_MARKET only); omit quantity and reduceOnly",
           "type": "boolean"
         },
         "price": {
-          "description": "Required for LIMIT orders",
-          "minimum": 0,
+          "description": "Required for LIMIT orders; not accepted for any other type",
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "quantity": {
           "description": "Required unless closePosition is true",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "reduceOnly": {
@@ -145,8 +161,8 @@
           "type": "string"
         },
         "stopPrice": {
-          "description": "Trigger price; required for STOP_MARKET and TAKE_PROFIT_MARKET",
-          "minimum": 0,
+          "description": "Trigger price; required for STOP_MARKET and TAKE_PROFIT_MARKET, not accepted for any other type",
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "symbol": {
@@ -181,13 +197,14 @@
     },
     "description": "Create OCO order (SPOT market only)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "price": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -198,11 +215,11 @@
           "type": "string"
         },
         "stopLimitPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "stopPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "symbol": {
@@ -230,13 +247,14 @@
     },
     "description": "Create an options order",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "price": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -270,13 +288,14 @@
     },
     "description": "Create spot market or limit orders",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "price": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -318,13 +337,14 @@
     },
     "description": "Create a stop limit order (SPOT market only)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "limitPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -335,7 +355,7 @@
           "type": "string"
         },
         "stopPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "symbol": {
@@ -363,9 +383,10 @@
     },
     "description": "Create a stop loss order on the SPOT market only — it does NOT protect futures positions. For a futures stop-loss use create_contract_order with type=STOP_MARKET and reduceOnly or closePosition.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -376,7 +397,7 @@
           "type": "string"
         },
         "stopPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "symbol": {
@@ -403,9 +424,10 @@
     },
     "description": "Create a take profit order on the SPOT market only — it does NOT apply to futures positions. For a futures take-profit use create_contract_order with type=TAKE_PROFIT_MARKET and reduceOnly or closePosition.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -416,7 +438,7 @@
           "type": "string"
         },
         "stopPrice": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "symbol": {
@@ -443,6 +465,7 @@
     },
     "description": "Create a trailing stop order (SPOT market only). callbackRate is a PERCENTAGE (1.5 = 1.5%), valid range 0.1-20; the server converts it to BIPS (trailingDelta) internally — do NOT pre-convert.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "callbackRate": {
           "description": "Trailing distance as a percent of price (unit: percent, NOT BIPS). Example: 1.5 means 1.5% (sent to Binance as trailingDelta=150 BIPS). Valid range: 0.1 to 20.",
@@ -451,7 +474,7 @@
           "type": "number"
         },
         "quantity": {
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "type": "number"
         },
         "side": {
@@ -485,6 +508,7 @@
     },
     "description": "Get spot account balances",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "asset": {
           "pattern": "^[A-Za-z0-9]{1,20}$",
@@ -504,6 +528,7 @@
     },
     "description": "Get perpetual funding rate",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -523,6 +548,7 @@
     },
     "description": "Get USDⓈ-M futures wallet balances",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "asset": {
           "description": "Optional; restrict the result to one asset, e.g. USDT",
@@ -543,6 +569,7 @@
     },
     "description": "Get open futures positions, optionally filtered by symbol",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "description": "Optional; restrict the result to one symbol",
@@ -563,6 +590,7 @@
     },
     "description": "Get candlestick data",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "interval": {
           "enum": [
@@ -607,6 +635,7 @@
     },
     "description": "Get account trade history (spot or futures)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "limit": {
           "default": 100,
@@ -643,6 +672,7 @@
     },
     "description": "List open futures conditional (algo) orders — the STOP_MARKET/TAKE_PROFIT_MARKET orders placed by create_contract_order. These do NOT appear in get_open_orders.",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "description": "Optional; restrict the result to one symbol",
@@ -663,6 +693,7 @@
     },
     "description": "Get all open orders (spot or futures)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "market": {
           "default": "spot",
@@ -690,6 +721,7 @@
     },
     "description": "Get option chain for an underlying asset",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "underlying": {
           "pattern": "^[A-Za-z0-9]{1,20}$",
@@ -712,6 +744,7 @@
     },
     "description": "Get details for a specific option symbol",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -734,6 +767,7 @@
     },
     "description": "Get all open option positions",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
@@ -748,6 +782,7 @@
     },
     "description": "Get market depth",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "limit": {
           "default": 100,
@@ -776,6 +811,7 @@
     },
     "description": "Get order status (spot or futures)",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "market": {
           "default": "spot",
@@ -786,8 +822,14 @@
           "type": "string"
         },
         "orderId": {
+          "description": "Pass it as a string: ids can exceed 2^53 and would be rounded as JSON numbers",
+          "maximum": 9007199254740991,
           "minimum": 1,
-          "type": "integer"
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "type": [
+            "string",
+            "integer"
+          ]
         },
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -811,6 +853,7 @@
     },
     "description": "Get open futures positions for the account",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
@@ -825,6 +868,7 @@
     },
     "description": "Get Binance server time, version and environment",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
@@ -839,6 +883,7 @@
     },
     "description": "Get latest ticker",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "symbol": {
           "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -861,6 +906,7 @@
     },
     "description": "Set leverage for a futures symbol",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "leverage": {
           "maximum": 125,
@@ -889,6 +935,7 @@
     },
     "description": "Set margin mode (ISOLATED or CROSSED) for a futures symbol",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "marginMode": {
           "enum": [
@@ -919,6 +966,7 @@
     },
     "description": "Transfer funds between account types",
     "inputSchema": {
+      "additionalProperties": false,
       "properties": {
         "amount": {
           "exclusiveMinimum": 0,

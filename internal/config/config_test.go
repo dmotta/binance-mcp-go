@@ -25,6 +25,7 @@ func setCreds(t *testing.T) {
 	t.Setenv("BINANCE_FUTURES_API_KEY", testFutKey)
 	t.Setenv("BINANCE_FUTURES_SECRET_KEY", testFutSecret)
 	t.Setenv("BINANCE_READ_ONLY", "")
+	t.Setenv("BINANCE_TESTNET", "")
 	t.Setenv("LOG_FILE", t.TempDir()+"/test.log")
 }
 
@@ -97,6 +98,28 @@ func TestMCP02_ReadOnlyFlagFailsClosed(t *testing.T) {
 		t.Setenv("BINANCE_READ_ONLY", v)
 		if cfg, err := Load(); err == nil {
 			t.Errorf("BINANCE_READ_ONLY=%q accepted (ReadOnly=%t); must refuse to start", v, cfg.ReadOnly)
+		}
+	}
+}
+
+// TestMCP02_TestnetFlagFailsClosed: a typo in BINANCE_TESTNET must stop the
+// server, not silently point it at production and real money.
+func TestMCP02_TestnetFlagFailsClosed(t *testing.T) {
+	for _, v := range []string{"yes", "on", "testnet", "tRUE", "true ", " true"} {
+		setCreds(t)
+		t.Setenv("BINANCE_TESTNET", v)
+		if cfg, err := Load(); err == nil {
+			t.Errorf("BINANCE_TESTNET=%q accepted (environment %s); must refuse to start", v, cfg.Environment())
+		}
+	}
+	for v, want := range map[string]string{"": "production", "false": "production", "0": "production", "true": "testnet", "1": "testnet"} {
+		setCreds(t)
+		t.Setenv("BINANCE_TESTNET", v)
+		cfg, err := Load()
+		if err != nil {
+			t.Errorf("BINANCE_TESTNET=%q: %v", v, err)
+		} else if cfg.Environment() != want {
+			t.Errorf("BINANCE_TESTNET=%q → %s, want %s", v, cfg.Environment(), want)
 		}
 	}
 }

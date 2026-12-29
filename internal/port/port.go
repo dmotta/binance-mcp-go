@@ -291,7 +291,9 @@ type BinancePort interface {
 
 	// Futures
 	CreateContractOrder(ctx context.Context, p ContractOrderParams) (*OrderResult, error)
-	ClosePosition(ctx context.Context, symbol string) (*OrderResult, error)
+	// ClosePosition closes every open leg for symbol and returns one order per
+	// leg. On error the returned slice still lists the legs that were closed.
+	ClosePosition(ctx context.Context, symbol string) ([]OrderResult, error)
 	GetFuturesPositions(ctx context.Context, symbol string) ([]FuturesPosition, error)
 	GetOpenAlgoOrders(ctx context.Context, symbol string) ([]AlgoOrder, error)
 	CancelAlgoOrder(ctx context.Context, algoID int64) (*AlgoCancelResult, error)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 )
 
 // mockPort implements port.BinancePort for testing.
@@ -151,9 +151,13 @@ func (m *mockPort) CreateContractOrder(ctx context.Context, p port.ContractOrder
 	m.lastContractOrder = &p
 	return m.spotOrderResult, m.errContractOrder
 }
-func (m *mockPort) ClosePosition(ctx context.Context, symbol string) (*port.OrderResult, error) {
+func (m *mockPort) ClosePosition(ctx context.Context, symbol string) ([]port.OrderResult, error) {
 	m.lastClosePositionSymbol = symbol
-	return m.spotOrderResult, m.errClosePosition
+	var closed []port.OrderResult
+	if m.spotOrderResult != nil {
+		closed = append(closed, *m.spotOrderResult)
+	}
+	return closed, m.errClosePosition
 }
 func (m *mockPort) GetFuturesPositions(ctx context.Context, symbol string) ([]port.FuturesPosition, error) {
 	m.lastFuturesPosSymbol = symbol

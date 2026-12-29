@@ -3,6 +3,7 @@ package adapter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -11,7 +12,8 @@ import (
 	"github.com/adshao/go-binance/v2/futures"
 	"github.com/adshao/go-binance/v2/options"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/version"
 )
 
 // BinanceAdapter implements port.BinancePort.
@@ -549,6 +551,18 @@ func (a *BinanceAdapter) CreateContractOrder(ctx context.Context, p port.Contrac
 	if p.ClosePosition && !isTrigger {
 		return nil, fmt.Errorf("closePosition is only valid for STOP_MARKET and TAKE_PROFIT_MARKET orders")
 	}
+	// Refuse parameters the order type does not use instead of dropping them:
+	// a MARKET order with a stopPrice means "sell if it falls to X", and
+	// without the stopPrice it would sell right now.
+	if p.StopPrice != "" && !isTrigger {
+		return nil, fmt.Errorf("stopPrice is only valid for STOP_MARKET and TAKE_PROFIT_MARKET orders, not %s", p.Type)
+	}
+	if p.Price != "" && p.Type != "LIMIT" {
+		return nil, fmt.Errorf("price is only valid for LIMIT orders, not %s", p.Type)
+	}
+	if p.ClosePosition && (p.Quantity != "" || p.ReduceOnly) {
+		return nil, fmt.Errorf("closePosition closes the whole position and cannot be combined with quantity or reduceOnly")
+	}
 	if isTrigger {
 		return a.createFuturesAlgoOrder(ctx, p)
 	}
@@ -650,47 +664,63 @@ func (a *BinanceAdapter) CancelAlgoOrder(ctx context.Context, algoID int64) (*po
 	}, nil
 }
 
-func (a *BinanceAdapter) ClosePosition(ctx context.Context, symbol string) (*port.OrderResult, error) {
+// ClosePosition closes every open leg for symbol: one in one-way mode, up to
+// two (LONG and SHORT) in hedge mode. A failure on one leg does not stop the
+// other from being closed; the error then says what was and was not closed.
+func (a *BinanceAdapter) ClosePosition(ctx context.Context, symbol string) ([]port.OrderResult, error) {
 	// The contract only gives us a symbol, so we must look up the live position
-	// to know which way to close: a long is closed with a SELL, a short with a
-	// BUY. PositionAmt is signed (positive = long, negative = short).
+	// to know which way to close.
 	risks, err := a.futures.NewGetPositionRiskService().Symbol(symbol).Do(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var pos *futures.PositionRisk
-	for i := range risks {
-		if risks[i].Symbol != symbol {
+	var (
+		closed []port.OrderResult
+		errs   []error
+	)
+	for _, pos := range risks {
+		if pos.Symbol != symbol {
 			continue
 		}
-		amt, perr := strconv.ParseFloat(risks[i].PositionAmt, 64)
-		if perr == nil && amt != 0 {
-			pos = risks[i]
-			break
+		amt, err := strconv.ParseFloat(pos.PositionAmt, 64)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s leg: invalid position amount %q: %w", pos.PositionSide, pos.PositionAmt, err))
+			continue
 		}
+		if amt == 0 {
+			continue
+		}
+		res, err := a.closeLeg(ctx, pos, amt)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s leg of %s NOT closed: %w", pos.PositionSide, pos.PositionAmt, err))
+			continue
+		}
+		closed = append(closed, *res)
 	}
-	if pos == nil {
+
+	if len(errs) > 0 {
+		return closed, errors.Join(errs...)
+	}
+	if len(closed) == 0 {
 		return nil, fmt.Errorf("no open position for %s", symbol)
 	}
+	return closed, nil
+}
 
-	amt, err := strconv.ParseFloat(pos.PositionAmt, 64)
-	if err != nil {
-		return nil, fmt.Errorf("invalid position amount %q: %w", pos.PositionAmt, err)
-	}
-
-	side := futures.SideTypeSell // long → sell to close
+// closeLeg sends the market order that closes one position leg. amt is signed:
+// a long (positive) is closed with a SELL, a short (negative) with a BUY.
+func (a *BinanceAdapter) closeLeg(ctx context.Context, pos *futures.PositionRisk, amt float64) (*port.OrderResult, error) {
+	side := futures.SideTypeSell
 	if amt < 0 {
-		side = futures.SideTypeBuy // short → buy to close
+		side = futures.SideTypeBuy
 		amt = -amt
 	}
-	quantity := strconv.FormatFloat(amt, 'f', -1, 64)
-
 	svc := a.futures.NewCreateOrderService().
-		Symbol(symbol).
+		Symbol(pos.Symbol).
 		Side(side).
 		Type(futures.OrderTypeMarket).
-		Quantity(quantity)
+		Quantity(strconv.FormatFloat(amt, 'f', -1, 64))
 
 	// In hedge mode the position is tagged LONG/SHORT and must be addressed by
 	// PositionSide; in one-way mode it is BOTH and ReduceOnly guards against
@@ -845,7 +875,7 @@ func (a *BinanceAdapter) GetServerInfo(ctx context.Context) (*port.ServerInfo, e
 	}
 	return &port.ServerInfo{
 		ServerTime:  t,
-		Version:     "1.0.0",
+		Version:     version.Version,
 		Environment: a.env,
 	}, nil
 }

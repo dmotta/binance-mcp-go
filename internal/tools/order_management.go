@@ -3,7 +3,7 @@ package tools
 import (
 	"context"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -15,7 +15,7 @@ func registerCancelOrder(s *server.MCPServer, b port.BinancePort) {
 		"required":["symbol","orderId"],
 		"properties":{
 			"symbol":  {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
-			"orderId": {"type":"integer","minimum":1},
+			"orderId": {"type":["string","integer"],"pattern":"^[1-9][0-9]{0,18}$","minimum":1,"maximum":9007199254740991,"description":"Pass it as a string: ids can exceed 2^53 and would be rounded as JSON numbers"},
 			"market":  {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -24,9 +24,13 @@ func registerCancelOrder(s *server.MCPServer, b port.BinancePort) {
 		if market == "" {
 			market = "spot"
 		}
+		orderID, err := getID(req, "orderId")
+		if err != nil {
+			return resultErr("cancel_order failed: %v", err)
+		}
 		res, err := b.CancelOrder(ctx, port.CancelOrderParams{
 			Symbol:  getString(req, "symbol"),
-			OrderID: getInt64(req, "orderId"),
+			OrderID: orderID,
 			Market:  market,
 		})
 		if err != nil {
@@ -66,7 +70,7 @@ func registerGetOrderStatus(s *server.MCPServer, b port.BinancePort) {
 		"required":["symbol","orderId"],
 		"properties":{
 			"symbol":  {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
-			"orderId": {"type":"integer","minimum":1},
+			"orderId": {"type":["string","integer"],"pattern":"^[1-9][0-9]{0,18}$","minimum":1,"maximum":9007199254740991,"description":"Pass it as a string: ids can exceed 2^53 and would be rounded as JSON numbers"},
 			"market":  {"type":"string","enum":["spot","futures"],"default":"spot"}
 		}
 	}`)
@@ -75,9 +79,13 @@ func registerGetOrderStatus(s *server.MCPServer, b port.BinancePort) {
 		if market == "" {
 			market = "spot"
 		}
+		orderID, err := getID(req, "orderId")
+		if err != nil {
+			return resultErr("get_order_status failed: %v", err)
+		}
 		res, err := b.GetOrderStatus(ctx, port.GetOrderStatusParams{
 			Symbol:  getString(req, "symbol"),
-			OrderID: getInt64(req, "orderId"),
+			OrderID: orderID,
 			Market:  market,
 		})
 		if err != nil {

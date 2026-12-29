@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 )
 
 // ─── create_contract_order: STOP_MARKET / TAKE_PROFIT_MARKET ─────────────────
@@ -209,6 +209,28 @@ func TestCreateContractOrder_Validation(t *testing.T) {
 			"missing quantity without closePosition",
 			port.ContractOrderParams{Symbol: "BTCUSDT", Side: "BUY", Type: "MARKET"},
 			"quantity is required",
+		},
+		// Dropping a parameter silently changes the order's meaning: without
+		// its stopPrice, a conditional sale becomes an immediate one.
+		{
+			"stopPrice on MARKET",
+			port.ContractOrderParams{Symbol: "BTCUSDT", Side: "SELL", Type: "MARKET", Quantity: "1", StopPrice: "50000"},
+			"stopPrice is only valid",
+		},
+		{
+			"stopPrice on LIMIT",
+			port.ContractOrderParams{Symbol: "BTCUSDT", Side: "SELL", Type: "LIMIT", Quantity: "1", Price: "1", StopPrice: "50000"},
+			"stopPrice is only valid",
+		},
+		{
+			"price on STOP_MARKET",
+			port.ContractOrderParams{Symbol: "BTCUSDT", Side: "SELL", Type: "STOP_MARKET", Quantity: "1", Price: "1", StopPrice: "50000"},
+			"price is only valid",
+		},
+		{
+			"closePosition with quantity",
+			port.ContractOrderParams{Symbol: "BTCUSDT", Side: "SELL", Type: "STOP_MARKET", Quantity: "1", StopPrice: "50000", ClosePosition: true},
+			"cannot be combined",
 		},
 	}
 	for _, c := range cases {

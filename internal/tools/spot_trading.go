@@ -2,9 +2,8 @@ package tools
 
 import (
 	"context"
-	"fmt"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -18,8 +17,8 @@ func registerCreateSpotOrder(s *server.MCPServer, b port.BinancePort) {
 			"symbol":   {"type":"string","pattern":"^[A-Za-z0-9_-]{1,32}$"},
 			"side":     {"type":"string","enum":["BUY","SELL"]},
 			"type":     {"type":"string","enum":["MARKET","LIMIT","LIMIT_MAKER"]},
-			"quantity": {"type":"number","minimum":0},
-			"price":    {"type":"number","minimum":0}
+			"quantity": {"type":"number","exclusiveMinimum":0},
+			"price":    {"type":"number","exclusiveMinimum":0}
 		}
 	}`)
 	s.AddTool(t, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -28,10 +27,10 @@ func registerCreateSpotOrder(s *server.MCPServer, b port.BinancePort) {
 			Symbol:   getString(req, "symbol"),
 			Side:     getString(req, "side"),
 			Type:     getString(req, "type"),
-			Quantity: fmt.Sprintf("%g", qty),
+			Quantity: formatDecimal(qty),
 		}
 		if price := getFloat(req, "price"); price > 0 {
-			p.Price = fmt.Sprintf("%g", price)
+			p.Price = formatDecimal(price)
 		}
 		res, err := b.CreateSpotOrder(ctx, p)
 		if err != nil {

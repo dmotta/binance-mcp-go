@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -25,7 +26,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/server"
 
-	"binance-mcp-go/internal/port"
+	"github.com/dmotta/binance-mcp-go/internal/port"
 )
 
 var updateManifest = flag.Bool("update-manifest", false,
@@ -450,7 +451,8 @@ func TestMCP05_EveryStringArgumentIsConstrained(t *testing.T) {
 		props, _ := tl["inputSchema"].(map[string]any)["properties"].(map[string]any)
 		for prop, def := range props {
 			d := def.(map[string]any)
-			if d["type"] != "string" {
+			// "type" may be a single type or a list of types.
+			if !strings.Contains(fmt.Sprint(d["type"]), "string") {
 				continue
 			}
 			if _, hasEnum := d["enum"]; !hasEnum {
@@ -581,7 +583,13 @@ func TestMCP08_AuditLogIsRedactedAndBounded(t *testing.T) {
 		"apiKey": "AKIA-LEAKED-KEY",
 		"note":   "see https://x/?signature=abcdef0123 " + strings.Repeat("A", 5000),
 	})
+	// The extra arguments get that call rejected, so exercise the upstream
+	// error, which carries a signed URL, with a valid one.
+	call(t, s, "create_spot_order", map[string]any{"symbol": "BTCUSDT", "side": "BUY", "type": "MARKET", "quantity": 1})
 	log := buf.String()
+	if !strings.Contains(log, "api.binance.com") {
+		t.Error("the upstream error was not audited; this test no longer proves its redaction")
+	}
 	for _, secret := range []string{"AKIA-LEAKED-KEY", "abcdef0123", "5ec7e7deadbeef"} {
 		if strings.Contains(log, secret) {
 			t.Errorf("audit log contains secret %q", secret)

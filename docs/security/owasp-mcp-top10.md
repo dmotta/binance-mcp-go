@@ -18,22 +18,41 @@ credentials.
 
 | Risk | Control in this server | Tests |
 |---|---|---|
-| **MCP01** Token Mismanagement & Secret Exposure | Credentials only from env; `Config` redacts itself in `%v`/`%+v`/`%#v`/`slog`; signatures redacted from spans, logs, tool errors and the audit trail; log file forced to `0600`; secret used only as an HMAC key | `config` `TestMCP01_ConfigNeverPrintsCredentials` · `observability` `TestMCP01_NewLogFileIsOwnerOnly`, `…ExistingLogFilePermissionsTightened` · `adapter` `TestMCP01_SecretNeverTransmitted` · `tools` `TestMCP01_UpstreamErrorWithSignedURLIsRedacted` |
-| **MCP02** Privilege Escalation via Scope Creep | Every tool has an explicit risk class (`read` / `trade` / `account`); registering an unclassified tool panics (deny-by-default); opt-in `BINANCE_READ_ONLY=true` removes every state-changing tool; an invalid flag value refuses to start (fails closed) | `tools` `TestMCP02_*` (6) · `config` `TestMCP02_ReadOnlyFlagParsing`, `…FailsClosed` |
+| **MCP01** Token Mismanagement & Secret Exposure | Credentials only from env; `Config` redacts itself in `%v`/`%+v`/`%#v`/`slog`; signatures redacted from spans, logs, tool errors and the audit trail; log file forced to `0600`; secret used only as an HMAC key; redirects refused, so the API key and signed requests never reach another host | `config` `TestMCP01_ConfigNeverPrintsCredentials` · `observability` `TestMCP01_NewLogFileIsOwnerOnly`, `…ExistingLogFilePermissionsTightened` · `adapter` `TestMCP01_SecretNeverTransmitted` · `tools` `TestMCP01_UpstreamErrorWithSignedURLIsRedacted` · `httpmw` `TestMCP01_RedirectNeverForwardsCredentials` · `redact` `TestMCP01_RedactsEveryCredentialForm` · root `TestMCP01_OnlyTheHardenedHTTPClientIsUsed` |
+| **MCP02** Privilege Escalation via Scope Creep | Every tool has an explicit risk class (`read` / `trade` / `account`); registering an unclassified tool panics (deny-by-default); opt-in `BINANCE_READ_ONLY=true` removes every state-changing tool; an invalid `BINANCE_READ_ONLY` or `BINANCE_TESTNET` refuses to start (fails closed, never falls back to production) | `tools` `TestMCP02_*` (6) · `config` `TestMCP02_ReadOnlyFlagParsing`, `…ReadOnlyFlagFailsClosed`, `…TestnetFlagFailsClosed` |
 | **MCP03** Tool Poisoning | The exact manifest the model sees (names, descriptions, schemas, annotations) is pinned in `internal/tools/testdata/tool_manifest.golden.json`; descriptions scanned for hidden Unicode, markup and injection phrases; descriptions may only reference this server's own tools | `tools` `TestMCP03_*` (4) |
-| **MCP04** Supply Chain & Dependency Tampering | No `replace` directives; `go.sum` pinned; CI runs `go mod verify` and `govulncheck` at a pinned version; no `@latest` in CI | root `TestMCP04_*` (2) + CI |
-| **MCP05** Command Injection & Execution | Input schemas enforced **server-side** (`WithInputSchemaValidation`); every string argument is an `enum` or a `pattern`; numeric bounds (no negative quantities, transfers `> 0`, leverage 1–125); no `os/exec`, `plugin`, `unsafe`, `pprof` in the module; parameter pollution is URL-encoded, never interpreted | `tools` `TestMCP05_*` (4) · `adapter` `TestMCP05_ParameterPollutionIsEncodedNotInterpreted` · root `TestMCP05_NoCodeExecutionCapabilities` |
-| **MCP06** Intent Flow Subversion | MCP annotations (`destructiveHint`, `readOnlyHint`, `idempotentHint`) let the host require human confirmation for every state-changing tool; results are structured JSON data | `tools` `TestMCP06_*` (2) |
+| **MCP04** Supply Chain & Dependency Tampering | No `replace` directives; `go.sum` pinned; CI runs `go mod verify` and `govulncheck` at a pinned version; no `@latest` in CI; module path matches the repository, so `go install` works | root `TestMCP04_*` (3) + CI |
+| **MCP05** Command Injection & Execution | Input schemas enforced **server-side** (`WithInputSchemaValidation`); every string argument is an `enum` or a `pattern`; undeclared arguments rejected, so a misspelled `reduceOnly` cannot be ignored; order ids never rounded; numbers sent as plain decimals; numeric bounds (no zero or negative quantities, transfers `> 0`, leverage 1–125); no `os/exec`, `plugin`, `unsafe`, `pprof` in the module; parameter pollution is URL-encoded, never interpreted | `tools` `TestMCP05_*` (10) · `adapter` `TestMCP05_ParameterPollutionIsEncodedNotInterpreted` · root `TestMCP05_NoCodeExecutionCapabilities` |
+| **MCP06** Intent Flow Subversion | MCP annotations (`destructiveHint`, `readOnlyHint`, `idempotentHint`) let the host require human confirmation for every state-changing tool; results are structured JSON data; a partially completed close is reported as such | `tools` `TestMCP06_*` (3) |
 | **MCP07** Insufficient Authentication & Authorization | stdio only — no inbound listener of any kind; TLS verification never disabled; every Binance endpoint (prod and testnet) is HTTPS; missing credentials refuse to start | root `TestMCP07_*` (3) · `config` `TestMCP07_MissingCredentialsFailClosed` |
-| **MCP08** Lack of Audit and Telemetry | One structured, redacted, size-bounded record per `tools/call` (`mcp.tool_call`: session, request id, tool, risk, outcome, duration, args) — including calls **rejected by validation** and calls to **unknown tools** | `tools` `TestMCP08_*` (4) |
+| **MCP08** Lack of Audit and Telemetry | One structured, redacted, size-bounded record per `tools/call` (`mcp.tool_call`: session, request id, tool, risk, outcome, duration, args) — including calls **rejected by validation** and calls to **unknown tools**. Every field is bounded, and omitted arguments are counted | `tools` `TestMCP08_*` (6) |
 | **MCP09** Shadow MCP Servers | Single source of truth for server name/version reported at `initialize`; stdio-only (cannot become a network-reachable shadow server) | `tools` `TestMCP09_ServerIdentifiesItself` · root `TestMCP07_NoInboundNetworkListener` |
-| **MCP10** Context Injection & Over-Sharing | No credential-like field in any type a tool can return (checked by reflection over `port.BinancePort`); result size bounded (`limit` ≤ 1000, klines ≤ 1500) so one call cannot flood the context window | `tools` `TestMCP10_*` (2) |
+| **MCP10** Context Injection & Over-Sharing | No credential-like field in any type a tool can return (checked by reflection over `port.BinancePort`); result size bounded (`limit` ≤ 1000, klines ≤ 1500) and capped at 512 KiB, with longer lists cut and marked `truncated`; errors capped at 2 KiB | `tools` `TestMCP10_*` (5) |
 
 ### The tests are not vacuous
 
 Each control was disabled or broken in turn (17 mutations, e.g. turning off schema validation,
 removing the audit hooks, inserting a zero-width character into a description, adding a
 `replace` directive, adding an `APIKey` field to a result type). The suite caught every one of them.
+
+### Second review (v1.0.1)
+
+The original suite passed while the server still had the problems below. Each was reproduced against
+a local fake of the Binance API, fixed, and given a regression test that fails if the fix is reverted.
+
+| Problem | Effect | Regression test |
+|---|---|---|
+| Unparseable `BINANCE_TESTNET` ignored | `yes` traded against production | `TestMCP02_TestnetFlagFailsClosed` |
+| Undeclared arguments ignored | `reduce_only` dropped; the order could open a position | `TestMCP05_UndeclaredArgumentsRejected` |
+| `stopPrice` dropped on MARKET/LIMIT futures orders | A conditional sale executed immediately | `TestCreateContractOrder_Validation` |
+| Order ids read as `float64` | Ids above 2^53 addressed a different order | `TestMCP05_LargeIDsAreNeverRounded` |
+| `close_position` closed one hedge leg | The other leg stayed open, reported as success | `TestClosePosition_HedgeModeClosesBothLegs` |
+| One circuit breaker for everything | Failed spot reads blocked closing futures positions | `TestCircuitBreaker_IsPerEndpoint` |
+| Numbers formatted with `%g` | `1e-05` sent as a stop price | `TestMCP05_NumbersReachBinanceAsPlainDecimals` |
+| Redirects followed | API key, signed URL and order sent to another host | `TestMCP01_RedirectNeverForwardsCredentials` |
+| `Retry-After` obeyed without limit | Calls blocked past their timeout | `TestClient_BackoffRespectsTimeout` |
+| Unbounded results, errors and audit fields | Context and log flooding | `TestMCP10_*`, `TestMCP08_AuditRecordIsBoundedInEveryField` |
+| JSON, header and `;` forms not redacted | Credentials could reach logs | `TestMCP01_RedactsEveryCredentialForm` |
 
 ## Not covered here — and why
 

@@ -1,4 +1,4 @@
-module binance-mcp-go
+module github.com/dmotta/binance-mcp-go
 
 go 1.26.0
 
